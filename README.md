@@ -91,7 +91,9 @@ So from 0.3.1, ASUS Control is `dev.netko.asus`, signed with a new key
 (`author.pub`, key id 0E5D6F3B9960587F). The name is still ASUS Control.
 Someone with the old applet keeps it until they remove it and install this one.
 Dashi asks for this one's permissions again, because they are granted per id.
-Its settings live in the laptop's firmware and in Dashi, so nothing else is lost.
+Edited recipes don't carry over either: they live in the applet's home
+(`recipes.json`, below), which is per id too. Each mode starts again from the
+model's recipe. What the firmware keeps (the charge limit, the lights) stays as it was.
 
 ## Developing
 
