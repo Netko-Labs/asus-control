@@ -118,7 +118,7 @@ function Stage() {
 const size = what === "popover" ? { width: POPOVER_SIZE.width + 2 * STAGE.side, height: POPOVER_SIZE.height + STAGE.top + STAGE.side } : WINDOW_SIZE;
 const host = spawnNativeHost(process.env.DASHI_METAL_HOST ?? metalHost(), {
   title: what === "popover" ? "ASUS Control popover" : "ASUS Control",
-  appId: "dev.netko.asus-control.preview",
+  appId: "dev.netko.asus.preview",
   ...size,
   titleBar: "unified",
 });

@@ -1,5 +1,5 @@
 {
-  "id": "dev.netko.asus-control",
+  "id": "dev.netko.asus",
   "name": "ASUS Control",
   "version": "0.3.1",
   "dashi": ">=0.5",
