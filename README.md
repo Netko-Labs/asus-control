@@ -82,6 +82,19 @@ are kept in this applet's home (`recipes.json`) and applied with one
 `SetMany` when they change and whenever the mode or the cable does. When
 Dashi's mode store takes edited recipes itself, this hands them over instead.
 
+## Why the id is `dev.netko.asus`
+
+Up to 0.3.0 this applet was `dev.netko.asus-control`, signed with an author key
+whose passphrase is lost. The catalog never lets an applet change its key: an update
+must be signed by the key in its `author.pub`, and a new key means a new applet.
+So from 0.3.1, ASUS Control is `dev.netko.asus`, signed with a new key
+(`author.pub`, key id 0E5D6F3B9960587F). The name is still ASUS Control.
+Someone with the old applet keeps it until they remove it and install this one.
+Dashi asks for this one's permissions again, because they are granted per id.
+Edited recipes don't carry over either: they live in the applet's home
+(`recipes.json`, below), which is per id too. Each mode starts again from the
+model's recipe. What the firmware keeps (the charge limit, the lights) stays as it was.
+
 ## Developing
 
 ```sh
@@ -91,7 +104,7 @@ bun test                    # the logic, and the popover and window on a stand-i
 bun run dev                 # in the menu bar with a "dev" badge (in Dashi's VM: bun run dev -- --vm)
 bun preview/main.tsx popover|overview|fans|lighting|advanced [--dark]
                             # the popover or a tab on a made-up G14 (no hardware) and a Dashi on Balanced, for screenshots
-bun run pack                # dist/dev.netko.asus-control-<version>.dashi-applet
+bun run pack                # dist/dev.netko.asus-<version>.dashi-applet
 bun run publish             # the pull request to Netko-Labs/dashi-applets, prepared locally
 ```
 

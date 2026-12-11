@@ -24,7 +24,7 @@ import { quickRowCount } from "./ui/parts.tsx";
 import { AsusPopover, popoverSize } from "./ui/popover.tsx";
 import { AsusWindow, WINDOW_SIZE } from "./ui/window.tsx";
 
-const APP_ID = "dev.netko.asus-control";
+const APP_ID = "dev.netko.asus";
 
 const source = appearance();
 setAppearanceSource({ subscribe: source.subscribe, isDark: source.isDark });
