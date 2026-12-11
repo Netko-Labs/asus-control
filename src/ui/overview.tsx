@@ -127,9 +127,7 @@ function LightingCard() {
             value={Number(charge.value)}
             range={{ min: charge.min ?? 20, max: charge.max ?? 100, step: 5 }}
             width={HALF_CARD_INNER}
-            onCommit={(value) => {
-              if (value !== Number(charge.value)) void live.setKnob("charge-limit", value);
-            }}
+            onCommit={(value) => void live.setKnob("charge-limit", value)}
           />
         </View>
       )}

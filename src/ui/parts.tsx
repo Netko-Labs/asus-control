@@ -144,9 +144,7 @@ export function QuickRows() {
             value={Number(keyboard.value)}
             range={{ min: 0, max: levels, step: 1 }}
             width={POPOVER.slider}
-            onCommit={(level) => {
-              if (level !== Number(keyboard.value)) void live.setKnob("kbd-backlight", level);
-            }}
+            onCommit={(level) => void live.setKnob("kbd-backlight", level)}
           />
         </QuickRow>
       )}

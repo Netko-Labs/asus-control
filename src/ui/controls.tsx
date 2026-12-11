@@ -52,7 +52,8 @@ export function SliderValue({
         onCommit={(next) => {
           const settled = Math.round(next / step) * step;
           setShown(settled);
-          if (settled !== value) onCommit(settled);
+          // Always written: the prop may lag a write still on its way, and the same value again is harmless.
+          onCommit(settled);
         }}
       />
       <View style={{ width: SLIDER_VALUE.value, alignItems: "flex-end" }}>
