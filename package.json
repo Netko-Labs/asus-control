@@ -8,7 +8,8 @@
     "pack": "dashi-applet pack",
     "publish": "dashi-applet publish",
     "test": "bun test",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "check": "bun scripts/check-design.ts && tsc --noEmit -p . && bun test"
   },
   "dependencies": {
     "@dashi/applet": "file:../dashiOS/packages/applet",
@@ -21,5 +22,8 @@
     "@types/react": "^19.2.0",
     "typescript": "^5.9.0"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.4.4",
+  "overrides": {
+    "@dashi/shape": "file:../dashiOS/packages/shape"
+  }
 }

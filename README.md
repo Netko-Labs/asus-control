@@ -4,22 +4,30 @@ A Dashi applet for ASUS ROG and TUF laptops: everything ROG Control Center
 does, on top of Dashi's power modes instead of beside them. Named for what it
 controls; it draws no ASUS or ROG marks.
 
+Drawn with Dashi's own kit (`@dashi/ui`) and its tokens only, as the 0.11
+board draws it (`Asus.dc.html`): no colour or size of its own
+(`bun run check` refuses a hex colour or a literal measure in `src/`;
+`src/ui/measures.ts` holds the few measures the board names). Temperature
+is teal everywhere (its line, the fan's place on its curve).
+
 - **In the menu bar**: a fan with the processor's temperature. A click opens
   the popover, a right-click the modes and "Open ASUS Control…".
-- **The popover** (272 × 232; a row shorter without a Slash bar): no title
-  row. The live line is its header (the processor's temperature, the fan,
-  the package's watts) with **⋯** at the right for the window; under it the
-  last 30 minutes of temperature; the modes as four tiles (Automatic, Quiet,
-  Balanced, Turbo); then one row each for the keyboard (a dot per level: tap
-  one for that level, the lowest again for off), the lid's Slash bar and its
-  animation (on and off), and "Stop charging at 80%".
-- **The window** (760 × 480): no sidebar; four tabs in the title bar's one
-  row, beside the window's controls.
-  - **Overview**: Now (the temperature and fan, what is drawing power, the
-    last 30 minutes), Power mode (the modes, the recipe in effect in a line,
-    "Change limits…" to Advanced), Fans (the curve in small with the fan on
-    it, "Edit in Fans"), Lighting & battery (the popover's three rows); every
-    sensor with its last hour under the boxes.
+- **The popover** (304 wide): a header (the name, and the live line of
+  temperature · fan · watts in tabular figures); the last 30 minutes of
+  temperature on a well; the mode as one segmented control (Auto, Quiet,
+  Balanced, Turbo; Auto where Dashi offers it); rows for Keyboard light (a
+  slider over its levels), Lid lights (a switch, with a Slash bar) and
+  "Stop charging at 80%" (a switch); a separator, then "Open ASUS
+  Control…".
+- **The window** (760 × 620): one chrome row, the tabs as a segmented
+  control in its middle: Overview, Fans, Lighting, Advanced. Every tab is
+  cards.
+  - **Overview**: Now (the processor's and the graphics card's temperatures
+    and the watts drawn, each fan's speed, the last 30 minutes), Power mode
+    (the modes as four tiles, what Automatic chose, the recipe in effect,
+    "Change limits…"), Fans (the curve you drag, with Restore and Apply),
+    Lighting and battery (the keyboard's level, the lid lights, the charge
+    limit); every sensor with its last hour in a card under them.
   - **Fans**: 8 points per fan you drag, with the live temperature on the
     curve; Apply and Restore.
   - **Lighting**: the keyboard's level; the lid's Slash bar previewed as it
@@ -31,6 +39,10 @@ controls; it draws no ASUS or ROG marks.
     that puts it back unless kept, boost and the energy preference, the
     graphics card's limits, panel overdrive, the charge limit to the
     percent, and what the laptop's keys do.
+- **Its icon** (`assets/icon.svg`, what the store shows): the fan in teal's
+  night tone on Dashi's espresso tile. The store shows one icon in both
+  modes; `assets/icon-day.svg` is the day version (milk, teal's light tone)
+  for when it shows one per mode.
 
 - **In Control Center** (Dashi 0.5's protocol 5, the `controls` permission):
   three tiles you add from Control Center's Add list. **Lid light** turns
@@ -74,17 +86,18 @@ Dashi's mode store takes edited recipes itself, this hands them over instead.
 
 ```sh
 bun install                 # @dashi/applet, @dashi/ui and @mirinjs/metal from the Dashi and mirin checkouts beside this one
+bun run check               # the design check (no hex, no literal measures), the types, the tests
 bun test                    # the logic, and the popover and window on a stand-in G14
 bun run dev                 # in the menu bar with a "dev" badge (in Dashi's VM: bun run dev -- --vm)
 bun preview/main.tsx popover|overview|fans|lighting|advanced [--dark]
-                            # the popover or a tab on a made-up G14 (no hardware), for screenshots
+                            # the popover or a tab on a made-up G14 (no hardware) and a Dashi on Balanced, for screenshots
 bun run pack                # dist/dev.netko.asus-control-<version>.dashi-applet
 bun run publish             # the pull request to Netko-Labs/dashi-applets, prepared locally
 ```
 
 The dependencies are by path, to sibling checkouts (`file:../dashiOS/packages/applet`,
-`../dashiOS/packages/dashi-ui`, `../mirin/packages/mirin-metal`) until @dashi/applet
-is published; the catalog's CI points them at its own checkouts when it rebuilds a
+`../dashiOS/packages/dashi-ui`, `../mirin/packages/mirin-metal`, and the SDK's own
+`@dashi/shape` through `overrides`) until @dashi/applet is published; the catalog's CI points them at its own checkouts when it rebuilds a
 version. With `DASHI_HARDWARE_BUS=session`, dashi-hardware is looked for on the session
 bus: a fake G14 (`dashi-hardware --sysfs-root data/fixtures/ga403wr serve` in dashiOS).
 
@@ -119,8 +132,8 @@ covers the moments the shell is restarting.
 
 - The Slash animations (dashi-hardware's ids, ported from asusctl's rog-slash
   `SlashMode`): check each against the lid, and the preview's likeness of it.
-- The live numbers sit in boxes of their own width so the line holds
-  still: Metal's text has no tabular figures yet.
+- The live numbers are in tabular figures where the Metal host draws them
+  (`@dashi/ui`'s `FigureText`); an older host draws its own figures.
 - The package's watts come from amdgpu's `power1_average` (the APU's
   package power); on an Intel machine the line shows the battery's draw.
 - The keyboard light's "off after, on battery" waits for Dashi's power

@@ -41,24 +41,20 @@ async function mount(element: (live: Live) => ReactElement, describe?: unknown) 
 
 const setCalls = (calls: string[][], knob: string): string[] => calls.filter((call) => call[4] === "Set" && call[6] === knob).map((call) => call[8] ?? "");
 
-test("the popover: the live line, the temperature line, the modes as tiles, then the three rows", async () => {
+test("the popover: the header and its live line, the graph, the mode, the three rows, then Open ASUS Control…", async () => {
   let opened = 0;
   const { root, press, calls, live } = await mount(() => <AsusPopover onOpenWindow={() => opened++} />);
   const tree = root.lastTree() ?? "";
-  expect(tree).toContain("54°");
-  // No title row: the menu bar item is the title.
-  expect(tree).not.toContain('["ASUS Control"]');
-  for (const words of ["Automatic", "Quiet", "Balanced", "Turbo", "Keyboard", "Lid", "Spectrum", "Stop charging at 80%"]) expect(tree).toContain(words);
+  // The header: the name, and the live line in figures.
+  expect(tree).toContain('"ASUS Control"');
+  expect(tree).toContain("54° · 2,300 rpm");
+  // An older Dashi doesn't tell applets its power mode: the three modes it can set.
+  for (const words of ["Quiet", "Balanced", "Turbo", "Keyboard light", "Lid lights", "Stop charging at 80%", "30 min ago", "Open ASUS Control…"]) expect(tree).toContain(words);
+  expect(tree).not.toContain('"Auto"');
   expect(root.nodeId("temperature-line")).toBeDefined();
+  expect(root.nodeId("keyboard")).toBeDefined();
   await press("mode:performance");
   expect(setCalls(calls, "platform-profile")).toEqual(["performance"]);
-  // An older Dashi doesn't tell applets its power mode: Automatic is shown and takes no press.
-  await press("mode:automatic");
-  expect(setCalls(calls, "platform-profile")).toEqual(["performance"]);
-  // The keyboard is at 1: the third dot is High, the first again is off.
-  await press("keyboard:3");
-  await press("keyboard:1");
-  expect(setCalls(calls, "kbd-backlight")).toEqual(["3", "0"]);
   await press("charge");
   expect(setCalls(calls, "charge-limit")).toEqual(["100"]);
   await press("open-window");
@@ -73,8 +69,16 @@ test("the window: four tabs in the title bar, each draws, and the links go where
   expect(root.nodeId("tabs")).toBeDefined();
   expect(root.nodeId("body:overview")).toBeDefined();
   for (const box of ["box:now", "box:power", "box:fans", "box:lighting"]) expect(root.nodeId(box)).toBeDefined();
+  for (const words of ["Now", "Power mode", "Fans", "Lighting and battery", "Everyday", "Fans slow, runs cool", "Drag a point · 30° to 100°", "Stop charging at"]) expect(root.lastTree()).toContain(words);
   expect(root.lastTree()).toContain("Balanced plugged in: 55 W.");
   expect(root.nodeId("sensors")).toBeDefined();
+  // The Overview's curve has Restore and Apply of its own.
+  expect(root.nodeId("fan-thumb")).toBeDefined();
+  expect(root.nodeId("overview-fan-apply")).toBeDefined();
+  await press("tile:low-power");
+  expect(setCalls(calls, "platform-profile")).toEqual(["low-power"]);
+  await press("overview-keyboard:3");
+  expect(setCalls(calls, "kbd-backlight")).toEqual(["3"]);
   await press("go:limits");
   expect(root.nodeId("body:advanced")).toBeDefined();
   for (const words of ["Recipes", "Sustained power", "Try for 20 Seconds", "Charge limit", "Fn F5"]) expect(root.lastTree()).toContain(words);
@@ -83,8 +87,7 @@ test("the window: four tabs in the title bar, each draws, and the links go where
   expect(root.nodeId("kbd-level")).toBeDefined();
   await press("slash:showOnBattery");
   expect(calls.some((call) => call[4] === "SetSlash" && call.includes("showOnBattery") && call.includes("true"))).toBe(true);
-  await press("tabs:overview");
-  await press("go:fans");
+  await press("tabs:fans");
   expect(root.nodeId("body:fans")).toBeDefined();
   expect(root.nodeId("curve")).toBeDefined();
   await press("tabs:advanced");
@@ -170,7 +173,7 @@ function fakeDashi(): DashiPower & { asked: PowerChoice[] } {
 }
 
 /** A node's accessibility state, from the tree the Metal host would draw. */
-function access(root: NativeRoot, testID: string): { checked?: boolean; disabled?: boolean } {
+function access(root: NativeRoot, testID: string): { checked?: boolean; selected?: boolean; disabled?: boolean } {
   const id = root.nodeId(testID);
   const find = (node: { props?: { id?: string; access?: object }; children?: unknown[] }): object | null => {
     if (node.props?.id === id) return node.props?.access ?? {};
@@ -183,7 +186,7 @@ function access(root: NativeRoot, testID: string): { checked?: boolean; disabled
   return find(JSON.parse(root.lastTree() ?? "{}")) ?? {};
 }
 
-test("on a Dashi that tells applets its power mode: Automatic pressable and filled, a tile asks Dashi", async () => {
+test("on a Dashi that tells applets its power mode: Auto in the control and chosen, a segment asks Dashi", async () => {
   const dashi = fakeDashi();
   let stop = (): void => {};
   const { root, press, calls } = await mount((live) => {
@@ -191,28 +194,28 @@ test("on a Dashi that tells applets its power mode: Automatic pressable and fill
     return <AsusPopover onOpenWindow={() => {}} />;
   });
   await settle();
-  expect(access(root, "mode:automatic")).toMatchObject({ checked: true, disabled: false });
-  expect(access(root, "mode:performance")).toMatchObject({ checked: false });
+  expect(access(root, "mode:automatic")).toMatchObject({ selected: true });
+  expect(access(root, "mode:performance")).toMatchObject({ selected: false });
   // Quiet is a pick asked of Dashi (the same as Control Center's); the platform profile isn't touched.
   await press("mode:low-power");
   expect(dashi.asked).toEqual(["low-power"]);
   expect(setCalls(calls, "platform-profile")).toEqual([]);
-  expect(access(root, "mode:low-power")).toMatchObject({ checked: true });
-  expect(access(root, "mode:automatic")).toMatchObject({ checked: false });
+  expect(access(root, "mode:low-power")).toMatchObject({ selected: true });
+  expect(access(root, "mode:automatic")).toMatchObject({ selected: false });
   // And back to Automatic.
   await press("mode:automatic");
   expect(dashi.asked).toEqual(["low-power", "automatic"]);
-  expect(access(root, "mode:automatic")).toMatchObject({ checked: true });
+  expect(access(root, "mode:automatic")).toMatchObject({ selected: true });
   // Dashi stops saying (the shell restarting): the platform profile again, Automatic out of reach.
   stop();
   await settle();
-  expect(access(root, "mode:automatic")).toMatchObject({ disabled: true });
+  expect(root.nodeId("mode:automatic")).toBeUndefined();
   await press("mode:balanced");
   expect(setCalls(calls, "platform-profile")).toEqual(["balanced"]);
   root.unmount();
 });
 
-test("the window's mode control: four with Automatic on such a Dashi, and what Automatic chose, in Dashi's words", async () => {
+test("the window's mode tiles: four with Auto on such a Dashi, and what Automatic chose, in Dashi's words", async () => {
   const dashi = fakeDashi();
   const { root } = await mount((live) => {
     live.followPower(dashi);
@@ -223,11 +226,12 @@ test("the window's mode control: four with Automatic on such a Dashi, and what A
   expect(tree).toContain("Automatic chose High Performance: plugged in.");
   // The recipe in effect is Automatic's mode's.
   expect(tree).toContain("Turbo plugged in:");
-  for (const words of ["Automatic", "Quiet", "Balanced", "Turbo"]) expect(tree).toContain(`"${words}"`);
+  for (const words of ["Auto", "Quiet", "Balanced", "Turbo"]) expect(tree).toContain(`"${words}"`);
+  expect(access(root, "tile:automatic")).toMatchObject({ checked: true });
   root.unmount();
   // An older Dashi: three.
   const older = await mount(() => <AsusWindow />);
   expect(older.root.lastTree()).not.toContain("Automatic chose");
-  expect(older.root.lastTree()).not.toContain('"Automatic"');
+  expect(older.root.nodeId("tile:automatic")).toBeUndefined();
   older.root.unmount();
 });

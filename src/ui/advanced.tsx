@@ -8,13 +8,15 @@
  * firmware's.
  */
 
-import { Button, Group, Note, Row, Segmented, Sheet, Switch, useColors } from "@dashi/ui";
+import { Button, FigureText, Note, Row, Segmented, Sheet, SPACE, Switch, TYPE, useColors, WEIGHT } from "@dashi/ui";
 import { Text, View } from "@mirinjs/metal";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import type { CurveOptimizer } from "../hardware.ts";
-import { SectionTitle, SliderValue, useLive } from "./controls.tsx";
+import { Card, CardNote, CardRows } from "./cards.tsx";
+import { SliderValue, useLive } from "./controls.tsx";
 import { BatterySection, choicesShown, RecipesSection } from "./power.tsx";
-import { KeysSection } from "./sensors.tsx";
+import { KeysCard } from "./sensors.tsx";
 
 /** How long a new undervolt waits to be kept before it goes back (as Displays does). */
 export const KEEP_SECONDS = 20;
@@ -39,11 +41,11 @@ export function KeepSheet({ seconds, onKeep, onRevert }: { seconds: number; onKe
   const colors = useColors();
   return (
     <Sheet testID="keep-sheet" onCancel={onRevert}>
-      <View style={{ flexDirection: "column", gap: 8 }}>
-        <Text style={{ fontSize: 15, fontWeight: "bold", color: colors.text }}>Keep these settings?</Text>
-        <Text style={{ fontSize: 12, color: colors.textMuted }}>{`They go back in ${Math.max(left, 0)} seconds unless you keep them.`}</Text>
-        <Text style={{ fontSize: 12, color: colors.textMuted }}>If the computer freezes, the next start uses the defaults.</Text>
-        <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 8 }}>
+      <View style={{ flexDirection: "column", gap: SPACE.m }}>
+        <Text style={{ fontSize: TYPE.body.size, fontWeight: WEIGHT.bold, color: colors.text }}>Keep these settings?</Text>
+        <FigureText style={{ fontSize: TYPE.secondary.size, color: colors.textMuted }}>{`They go back in ${Math.max(left, 0)} seconds unless you keep them.`}</FigureText>
+        <Text style={{ fontSize: TYPE.secondary.size, color: colors.textMuted }}>If the computer freezes, the next start uses the defaults.</Text>
+        <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: SPACE.m, marginTop: SPACE.m }}>
           <Button label="Revert" testID="revert" onPress={onRevert} />
           <Button label="Keep" testID="keep" primary onPress={onKeep} />
         </View>
@@ -53,7 +55,6 @@ export function KeepSheet({ seconds, onKeep, onRevert }: { seconds: number; onKe
 }
 
 function Undervolt({ onAsk }: { onAsk: (ask: { token: string; previous: number }) => void }) {
-  const colors = useColors();
   const { live } = useLive();
   const [co, setCo] = useState<CurveOptimizer | null>(null);
   const [value, setValue] = useState(0);
@@ -76,16 +77,15 @@ function Undervolt({ onAsk }: { onAsk: (ask: { token: string; previous: number }
       .catch((error) => setMessage(String(error)));
   };
   return (
-    <Group testID="undervolt">
+    <CardRows testID="undervolt">
       <Row label="All cores" detail="Lower runs cooler at the same speed. Too low and the computer can freeze; Dashi undoes it if it does.">
         <SliderValue testID="co-all" value={value} min={co.range[0]} max={co.range[1]} onCommit={setValue} />
       </Row>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 12, paddingVertical: 8 }}>
-        <Text style={{ fontSize: 12, color: colors.textMuted }}>{`Now ${co.allCore}`}</Text>
+      <Row label={`Now ${co.allCore}`}>
         <Button label={`Try for ${KEEP_SECONDS} Seconds`} testID="co-try" primary disabled={value === co.allCore} onPress={tryIt} />
-      </View>
+      </Row>
       {message && <Note>{message}</Note>}
-    </Group>
+    </CardRows>
   );
 }
 
@@ -107,7 +107,7 @@ function KnobSliders({ list }: { list: ReadonlyArray<{ knob: string; label: stri
   const present = list.filter(({ knob }) => knob in knobs);
   if (present.length === 0) return <Note>This machine doesn't have these.</Note>;
   return (
-    <Group>
+    <CardRows>
       {present.map(({ knob, label, unit }) => {
         const range = knobs[knob];
         return (
@@ -116,52 +116,75 @@ function KnobSliders({ list }: { list: ReadonlyArray<{ knob: string; label: stri
           </Row>
         );
       })}
-    </Group>
+    </CardRows>
   );
 }
 
-export function AdvancedTab({ onAsk }: { onAsk: (ask: { token: string; previous: number }) => void }) {
+/** Boost and the energy preference, when the machine has them. */
+function ProcessorCard() {
   const { live, state } = useLive();
   const knobs = state.machine?.knobs ?? {};
   const boost = knobs.boost;
   const epp = knobs.epp;
-  const overdrive = knobs["panel-overdrive"];
+  if (!boost && !epp?.choices) return null;
   return (
-    <View style={{ flexDirection: "column", gap: 14 }}>
-      <RecipesSection />
-      <SectionTitle title="Power limits now" detail="Lower runs cooler and quieter, and slower in long tasks. The mode's recipe sets them again when the mode changes." />
-      <KnobSliders list={LIMITS} />
-      <SectionTitle title="Undervolt" detail="The Curve Optimizer: an offset to every core's voltage curve." />
-      <Undervolt onAsk={onAsk} />
-      {(boost || epp?.choices) && (
-        <>
-          <SectionTitle title="Processor" />
-          <Group>
-            {boost && (
-              <Row label="Boost clock" detail="Faster bursts, more heat.">
-                <Switch testID="boost" on={boost.value === true} onChange={(on) => void live.setKnob("boost", on)} />
-              </Row>
-            )}
-            {epp?.choices && (
-              <Row label="Energy" stack>
-                <Segmented testID="epp" options={choicesShown("epp", epp.choices, String(epp.value))} value={String(epp.value)} onChange={(value) => void live.setKnob("epp", value)} />
-              </Row>
-            )}
-          </Group>
-        </>
-      )}
-      <SectionTitle title="Graphics card" />
+    <Card title="Processor" testID="card:processor">
+      <CardRows>
+        {boost && (
+          <Row label="Boost clock" detail="Faster bursts, more heat.">
+            <Switch testID="boost" on={boost.value === true} onChange={(on) => void live.setKnob("boost", on)} />
+          </Row>
+        )}
+        {epp?.choices && (
+          <Row label="Energy" stack>
+            <Segmented testID="epp" options={choicesShown("epp", epp.choices, String(epp.value))} value={String(epp.value)} onChange={(value) => void live.setKnob("epp", value)} />
+          </Row>
+        )}
+      </CardRows>
+    </Card>
+  );
+}
+
+function GraphicsCard() {
+  const { live, state } = useLive();
+  const overdrive = state.machine?.knobs["panel-overdrive"];
+  return (
+    <Card title="Graphics card" testID="card:graphics">
       <KnobSliders list={GRAPHICS} />
       {overdrive && (
-        <Group>
+        <CardRows>
           <Row label="Panel overdrive" detail="Sharper motion on the screen.">
             <Switch testID="overdrive" on={overdrive.value === true} onChange={(on) => void live.setKnob("panel-overdrive", on)} />
           </Row>
-        </Group>
+        </CardRows>
       )}
-      <SectionTitle title="Battery" />
+    </Card>
+  );
+}
+
+function Titled({ title, note, testID, children }: { title: string; note: string; testID: string; children: ReactNode }) {
+  return (
+    <Card title={title} testID={testID}>
+      <CardNote>{note}</CardNote>
+      {children}
+    </Card>
+  );
+}
+
+export function AdvancedTab({ onAsk }: { onAsk: (ask: { token: string; previous: number }) => void }) {
+  return (
+    <>
+      <RecipesSection />
+      <Titled title="Power limits now" testID="card:limits" note="Lower runs cooler and quieter, and slower in long tasks. The mode's recipe sets them again when the mode changes.">
+        <KnobSliders list={LIMITS} />
+      </Titled>
+      <Titled title="Undervolt" testID="card:undervolt" note="The Curve Optimizer: an offset to every core's voltage curve.">
+        <Undervolt onAsk={onAsk} />
+      </Titled>
+      <ProcessorCard />
+      <GraphicsCard />
       <BatterySection />
-      <KeysSection />
-    </View>
+      <KeysCard />
+    </>
   );
 }
