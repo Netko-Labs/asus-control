@@ -69,3 +69,6 @@ export const modeInEffect = (profile: Knob | undefined, power: PowerState | null
 
 /** The mode's name here (Quiet, Balanced, Turbo). */
 export const modeLabel = (mode: ModeChoice): string => (mode === "automatic" ? "Automatic" : (MODES.find((each) => each.id === mode)?.label ?? mode));
+
+/** The mode's name where room is short (the popover's and the window's controls): Auto for Automatic. */
+export const shortModeLabel = (mode: ModeChoice): string => (mode === "automatic" ? "Auto" : modeLabel(mode));

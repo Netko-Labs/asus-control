@@ -34,7 +34,10 @@ test("the manifest declares the three tiles and asks for the controls permission
   if ("error" in parsed) throw new Error(parsed.error);
   expect(parsed.controls.map((control) => `${control.id}:${control.kind}`)).toEqual(["lid:toggle", "fans:choice", "cpu:status"]);
   expect(parsed.permissions.some((permission) => permission.kind === "controls")).toBe(true);
-  expect(parsed.version).toBe("0.3.0");
+  expect(parsed.version).toBe("0.3.1");
+  // The store's icon is one the manifest names, and its screenshots.
+  expect(parsed.icon).toBe("assets/icon.svg");
+  expect(parsed.screenshots).toHaveLength(3);
 });
 
 test("the tiles say the lid's animation, the fans' choice, and the processor's temperature and fan", async () => {

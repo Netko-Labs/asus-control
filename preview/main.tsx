@@ -8,8 +8,8 @@
  * the menu bar item). It closes itself after N seconds (60 by default).
  */
 
-import { metalHost } from "@dashi/applet";
-import { setAppearanceSource, useColors, useSurface } from "@dashi/ui";
+import { metalHost, type PowerState } from "@dashi/applet";
+import { SHADOW, setAppearanceSource, useSurface } from "@dashi/ui";
 import { render, spawnNativeHost, View } from "@mirinjs/metal";
 import { Hardware } from "../src/hardware.ts";
 import { Live } from "../src/live.ts";
@@ -17,6 +17,7 @@ import type { Reading } from "../src/sensors.ts";
 import { Slash } from "../src/slash.ts";
 import { isTab } from "../src/tabs.ts";
 import { LiveContext } from "../src/ui/controls.tsx";
+import { POPOVER } from "../src/ui/measures.ts";
 import { AsusPopover, POPOVER_SIZE } from "../src/ui/popover.tsx";
 import { AsusWindow, WINDOW_SIZE } from "../src/ui/window.tsx";
 import { fakeBus, G14_DESCRIBE } from "../test/fake.ts";
@@ -81,21 +82,40 @@ for (let at = 0; at < 1800; at++) {
   );
 }
 await live.tick();
+// A Dashi that tells applets its power mode (protocol 4), on Balanced: Auto shows in the controls, as on the board.
+let power: PowerState = { choice: "balanced", available: ["low-power", "balanced", "performance"], mode: "balanced", automatic: false, why: "", failed: false };
+const listeners = new Set<(state: PowerState | null) => void>();
+live.followPower({
+  get powerMode() {
+    return power;
+  },
+  onPowerMode(listener) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  choosePowerMode(choice) {
+    power = { ...power, choice, mode: choice === "automatic" ? "balanced" : choice, automatic: choice === "automatic" };
+    for (const listener of listeners) listener(power);
+    return true;
+  },
+});
+
+/** Room round the popover: clear of the window's controls above, a little at the sides and below. */
+const STAGE = { top: 44, side: 24 } as const;
 
 /** The popover as it sits under the menu bar, on the screen's own ground, clear of the window's controls. */
 function Stage() {
   const surface = useSurface();
-  const colors = useColors();
   return (
-    <View dragRegion style={{ flex: 1, backgroundColor: surface.canvas, paddingTop: 44, alignItems: "center" }}>
-      <View style={{ width: POPOVER_SIZE.width, height: POPOVER_SIZE.height, borderRadius: 12, shadow: "xl", backgroundColor: colors.launcher }}>
+    <View dragRegion style={{ flex: 1, backgroundColor: surface.canvas, paddingTop: STAGE.top, alignItems: "center" }}>
+      <View style={{ width: POPOVER_SIZE.width, height: POPOVER_SIZE.height, borderRadius: POPOVER.radius, shadow: SHADOW.xl }}>
         <AsusPopover onOpenWindow={() => {}} />
       </View>
     </View>
   );
 }
 
-const size = what === "popover" ? { width: POPOVER_SIZE.width + 48, height: POPOVER_SIZE.height + 44 + 24 } : WINDOW_SIZE;
+const size = what === "popover" ? { width: POPOVER_SIZE.width + 2 * STAGE.side, height: POPOVER_SIZE.height + STAGE.top + STAGE.side } : WINDOW_SIZE;
 const host = spawnNativeHost(process.env.DASHI_METAL_HOST ?? metalHost(), {
   title: what === "popover" ? "ASUS Control popover" : "ASUS Control",
   appId: "dev.netko.asus-control.preview",

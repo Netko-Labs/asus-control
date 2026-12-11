@@ -1,172 +1,116 @@
 /**
- * The pieces the popover and the window's Overview share: the live numbers,
- * the temperature line, the modes as tiles, the keyboard's dots, and the
- * three quick rows (keyboard, lid, charge limit). App-local: @dashi/ui has
- * no tile row or dot control, and only this applet uses them.
+ * The popover's pieces (the board's "ASUS Control" popover): the header's
+ * live line, the 30-minute graph on its well, the mode as one segmented
+ * control, and the rows for the keyboard light, the lid lights and the
+ * charge limit. Every control is @dashi/ui's; the measures are measures.ts'.
  */
 
-import { DISABLED_OPACITY, Switch, useColors, useSurface } from "@dashi/ui";
+import { FigureText, Segmented, Slider, SPACE, Switch, TYPE, toneOf, useColors, useDark, useSurface, withAlpha } from "@dashi/ui";
 import { Svg, Text, View } from "@mirinjs/metal";
 import type { ReactNode } from "react";
-import { dotLevel, levelName, litDots } from "../dots.ts";
-import { type ModeChoice, chosenMode, modeOptions } from "../modes.ts";
+import { type ModeChoice, chosenMode, modeOptions, shortModeLabel } from "../modes.ts";
 import { downsample, formatWhole, liveNumbers, recent, sparkline } from "../sensors.ts";
-import { modeName } from "../slash.ts";
+import type { LiveState } from "../live.ts";
 import { useLive } from "./controls.tsx";
-import { BATTERY, KEYBOARD, LID, MODE_GLYPHS } from "./glyphs.ts";
+import { GRAPH, GRAPH_WIDTH, POPOVER, POPOVER_INNER, segmentWidth } from "./measures.ts";
 
-/** A number in a box of its own width, right-aligned, so the line doesn't shift as it changes (Metal's text has no tabular figures). */
-function Figure({ text, width, size, bold }: { text: string; width: number; size: number; bold?: boolean }) {
-  const colors = useColors();
-  return (
-    <View style={{ width, flexShrink: 0, alignItems: "flex-end" }}>
-      <Text numberOfLines={1} style={{ fontSize: size, fontWeight: bold ? "semibold" : "normal", color: colors.text }}>
-        {text}
-      </Text>
-    </View>
-  );
+/** Temperature's colour across ASUS Control: teal's ink (its night tone by night, its light ink by day). */
+export function useTemperatureColour(): string {
+  return toneOf("teal", useDark()).ink;
 }
 
-function Words({ text, size }: { text: string; size: number }) {
-  const colors = useColors();
-  return <Text style={{ fontSize: size, color: colors.textMuted }}>{text}</Text>;
+/** "52° · 2,400 rpm · 18 W": what is known only, in tabular figures so it holds still as it changes. */
+export function liveFigures(celsius: number | null, rpm: number | null, watts: number | null): string {
+  return [celsius === null ? null : `${celsius}°`, rpm === null ? null : `${formatWhole(rpm)} rpm`, watts === null ? null : `${formatWhole(watts)} W`]
+    .filter(Boolean)
+    .join(" · ");
 }
 
-/** "62° CPU · 2,900 rpm · 38 W", the numbers semibold and steady; what is known only. */
-export function LiveNumbers({ size = 13 }: { size?: number }) {
+export function LiveFigures() {
+  const colors = useColors();
   const { state } = useLive();
   const { celsius, rpm, watts } = liveNumbers(state.readings);
-  const scale = size / 13;
-  const parts: ReactNode[] = [];
-  const dot = (key: string) => <Words key={key} text="·" size={size} />;
-  if (celsius !== null) parts.push(<Figure key="c" text={`${celsius}°`} width={Math.round(28 * scale)} size={size} bold />, <Words key="cw" text="CPU" size={size} />);
-  if (rpm !== null) {
-    if (parts.length) parts.push(dot("d1"));
-    parts.push(<Figure key="r" text={formatWhole(rpm)} width={Math.round(36 * scale)} size={size} bold />, <Words key="rw" text="rpm" size={size} />);
-  }
-  if (watts !== null) {
-    if (parts.length) parts.push(dot("d2"));
-    parts.push(<Figure key="w" text={formatWhole(watts)} width={Math.round(18 * scale)} size={size} bold />, <Words key="ww" text="W" size={size} />);
-  }
   return (
-    <View testID="live-numbers" style={{ flexDirection: "row", alignItems: "center", gap: Math.round(4 * scale), minWidth: 0 }}>
-      {parts}
+    <View testID="live-numbers">
+      <FigureText numberOfLines={1} style={{ fontSize: TYPE.panel.detail.size, color: colors.textMuted }}>
+        {liveFigures(celsius, rpm, watts)}
+      </FigureText>
     </View>
   );
 }
 
-/** The processor's temperature over the last `minutes`, in the accent: the one thing a glance at a number can't give. */
-export function TemperatureLine({ width, height, minutes = 30, strokeWidth = 1.5 }: { width: number; height: number; minutes?: number; strokeWidth?: number }) {
+/** The processor's temperature over the last 30 minutes, on a well: the line, a wash under it, and "30 min ago … Now". */
+export function TemperatureGraph({ width = GRAPH_WIDTH }: { width?: number }) {
   const colors = useColors();
+  const surface = useSurface();
+  const teal = useTemperatureColour();
   const { live } = useLive();
-  // A point every 4 px or so: the samples are whole degrees, and averaging them draws the trend, not the rounding.
-  const path = sparkline(downsample(recent(live.history.of("cpu"), minutes), Math.max(2, Math.round(width / 4))), width, height, { minSpan: 8, inset: strokeWidth });
+  const { height, line } = GRAPH;
+  // A point every 4 points or so: the samples are whole degrees, and averaging them draws the trend, not the rounding.
+  const path = sparkline(downsample(recent(live.history.of("cpu"), GRAPH.minutes), Math.max(2, Math.round(width / 4))), width, height, { minSpan: 8, inset: line });
+  const svg = (body: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${body}</svg>`;
+  const at = { position: "absolute" as const, left: 0, top: 0 };
+  const micro = { fontSize: TYPE.panel.micro.size, color: colors.textMuted };
   return (
-    <View testID="temperature-line" style={{ width, height, flexShrink: 0 }}>
-      {path && (
-        <Svg
-          markup={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><path d="${path}" fill="none" stroke="#000" stroke-width="${strokeWidth}" stroke-linejoin="round" stroke-linecap="round"/></svg>`}
-          width={width}
-          height={height}
-          color={colors.selection}
-        />
-      )}
+    <View
+      testID="temperature-line"
+      accessibilityLabel={`CPU temperature, last ${GRAPH.minutes} minutes`}
+      style={{ flexShrink: 0, borderRadius: GRAPH.radius, backgroundColor: surface.field, paddingTop: GRAPH.pad, paddingHorizontal: GRAPH.pad, paddingBottom: GRAPH.foot }}
+    >
+      <View style={{ width, height, position: "relative" }}>
+        {path && (
+          <>
+            <View style={at}>
+              <Svg markup={svg(`<path d="${path}V${height}H0Z" fill="currentColor"/>`)} width={width} height={height} color={withAlpha(teal, GRAPH.wash)} />
+            </View>
+            <View style={at}>
+              <Svg
+                markup={svg(`<path d="${path}" fill="none" stroke="currentColor" stroke-width="${line}" stroke-linejoin="round" stroke-linecap="round"/>`)}
+                width={width}
+                height={height}
+                color={teal}
+              />
+            </View>
+          </>
+        )}
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: SPACE.xxs }}>
+        <Text style={micro}>{`${GRAPH.minutes} min ago`}</Text>
+        <Text style={micro}>Now</Text>
+      </View>
     </View>
   );
 }
 
 /**
- * The modes as four tiles in a row; the one chosen filled with the accent, its glyph and label white.
- * On a Dashi that tells applets its power mode, the choice is Dashi's: Automatic is pressable, and
- * filled while it is on (modes.ts).
+ * The mode as one segmented control: Auto, Quiet, Balanced, Turbo. On a Dashi that tells applets its power mode, the
+ * choice is Dashi's, Auto included (modes.ts); on an older one, the three modes it can set.
  */
-export function ModeTiles() {
-  const colors = useColors();
+export function ModeControl({ width = POPOVER_INNER }: { width?: number }) {
   const { live, state } = useLive();
   const profile = state.machine?.knobs["platform-profile"];
   if (!profile && !state.power) return null;
   const chosen = chosenMode(profile, state.power);
-  const choose = (choice: ModeChoice): void => void live.setMode(choice);
+  const options = modeOptions(profile, state.power).filter((option) => option.enabled);
   return (
-    <View testID="modes" focusGroup accessibilityRole="group" accessibilityLabel="Power mode" style={{ flexDirection: "row", gap: 4, flexShrink: 0 }}>
-      {modeOptions(profile, state.power).map((option) => {
-        const on = option.id === chosen;
-        const ink = on ? "#ffffff" : colors.text;
-        return (
-          <View
-            key={option.id}
-            testID={`mode:${option.id}`}
-            focusable={option.enabled}
-            accessibilityRole="button"
-            accessibilityLabel={option.label}
-            accessibilityState={{ checked: on, disabled: !option.enabled }}
-            {...(option.enabled ? { onPress: () => choose(option.id) } : {})}
-            style={{
-              flex: 1,
-              height: 46,
-              borderRadius: 7,
-              gap: 3,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: on ? colors.selection : colors.button,
-              hoverBackgroundColor: !option.enabled ? undefined : on ? colors.selectionHover : colors.pressed,
-              opacity: option.enabled ? 1 : DISABLED_OPACITY,
-              focusRingColor: colors.focusRing,
-            }}
-          >
-            <Svg markup={MODE_GLYPHS[option.id] ?? ""} size={16} color={ink} />
-            <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: on ? "semibold" : "normal", textAlign: "center", color: on ? "#ffffff" : colors.textMuted }}>
-              {option.label}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
+    <Segmented
+      testID="mode"
+      options={options.map((option) => ({ value: option.id, label: shortModeLabel(option.id) }))}
+      value={chosen ?? ("" as ModeChoice)}
+      segmentWidth={segmentWidth(width, options.length)}
+      onChange={(mode) => void live.setMode(mode)}
+    />
   );
 }
 
-/** One dot per level: tap a dot for that level; tapping the lowest while it alone is lit turns the light off. */
-export function KeyboardDots({ level, levels, onChange }: { level: number; levels: number; onChange: (level: number) => void }) {
+function QuickRow({ label, children }: { label: string; children: ReactNode }) {
   const colors = useColors();
   return (
-    <View testID="keyboard" focusGroup accessibilityRole="group" accessibilityLabel={`Keyboard light, ${levelName(level)}`} style={{ flexDirection: "row", gap: 2 }}>
-      {litDots(level, levels).map((lit, at) => (
-        <View
-          key={at}
-          testID={`keyboard:${at + 1}`}
-          focusable
-          accessibilityRole="button"
-          accessibilityLabel={levelName(dotLevel(at + 1, level))}
-          onPress={() => {
-            const next = dotLevel(at + 1, level);
-            if (next !== level) onChange(next);
-          }}
-          // A 22 × 22 target around an 18 × 8 dot.
-          style={{ width: 22, height: 22, borderRadius: 5, alignItems: "center", justifyContent: "center", hoverBackgroundColor: colors.button, focusRingColor: colors.focusRing }}
-        >
-          <View style={{ width: 18, height: 8, borderRadius: 4, backgroundColor: lit ? colors.selection : colors.track }} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
-function QuickRow({ glyph, label, detail, children, inset = 4 }: { glyph?: string; label: string; detail?: string; children: ReactNode; inset?: number }) {
-  const colors = useColors();
-  return (
-    <View style={{ height: 34, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: inset }}>
-      {glyph && <Svg markup={glyph} size={16} color={colors.textMuted} />}
-      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 4, minWidth: 0 }}>
-        <View style={{ flexShrink: 0 }}>
-          <Text numberOfLines={1} style={{ fontSize: 13, color: colors.text }}>
-            {label}
-          </Text>
-        </View>
-        {detail ? (
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ fontSize: 13, color: colors.textMuted }}>{`· ${detail}`}</Text>
-          </View>
-        ) : null}
+    <View style={{ height: POPOVER.row, flexShrink: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontSize: TYPE.panel.body.size, color: colors.text }}>
+          {label}
+        </Text>
       </View>
       {children}
     </View>
@@ -176,8 +120,14 @@ function QuickRow({ glyph, label, detail, children, inset = 4 }: { glyph?: strin
 /** The charge limit the switch stops at when turned on. */
 export const CHARGE_STOP = 80;
 
-/** The keyboard, the lid's Slash bar (only when there is one), and the charge limit: a row each, the control at the right. */
-export function QuickRows({ glyphs = true, inset }: { glyphs?: boolean; inset?: number }) {
+/** The quick rows' count on this machine: the keyboard, the lid (with a Slash bar), the charge limit. */
+export function quickRowCount(state: LiveState): number {
+  const knobs = state.machine?.knobs ?? {};
+  return [knobs["kbd-backlight"] !== undefined, state.slash !== null, knobs["charge-limit"] !== undefined].filter(Boolean).length;
+}
+
+/** Keyboard light (a slider over its levels), Lid lights (a switch; only with a Slash bar), "Stop charging at 80%" (a switch). */
+export function QuickRows() {
   const { live, state } = useLive();
   const knobs = state.machine?.knobs ?? {};
   const keyboard = knobs["kbd-backlight"];
@@ -185,51 +135,31 @@ export function QuickRows({ glyphs = true, inset }: { glyphs?: boolean; inset?: 
   const levels = state.machine?.lighting.keyboardLevels ?? keyboard?.max ?? null;
   const limit = Number(charge?.value ?? 100);
   const stopping = limit < 100;
-  const g = (glyph: string): string | undefined => (glyphs ? glyph : undefined);
   return (
     <View style={{ flexDirection: "column", flexShrink: 0 }}>
       {keyboard && levels !== null && (
-        <QuickRow glyph={g(KEYBOARD)} label="Keyboard" {...(inset === undefined ? {} : { inset })}>
-          <KeyboardDots level={Number(keyboard.value)} levels={levels} onChange={(level) => void live.setKnob("kbd-backlight", level)} />
+        <QuickRow label="Keyboard light">
+          <Slider
+            testID="keyboard"
+            value={Number(keyboard.value)}
+            range={{ min: 0, max: levels, step: 1 }}
+            width={POPOVER.slider}
+            onCommit={(level) => {
+              if (level !== Number(keyboard.value)) void live.setKnob("kbd-backlight", level);
+            }}
+          />
         </QuickRow>
       )}
       {state.slash && (
-        <QuickRow glyph={g(LID)} label="Lid" detail={modeName(state.slash.mode)} {...(inset === undefined ? {} : { inset })}>
-          <Switch testID="lid" on={state.slash.enabled} onChange={(on) => void live.withSlash((slash) => slash.setEnabled(on))} />
+        <QuickRow label="Lid lights">
+          <Switch testID="lid" on={state.slash.enabled} label="Lid lights" onChange={(on) => void live.withSlash((slash) => slash.setEnabled(on))} />
         </QuickRow>
       )}
       {charge && (
-        <QuickRow glyph={g(BATTERY)} label={`Stop charging at ${stopping ? limit : CHARGE_STOP}%`} {...(inset === undefined ? {} : { inset })}>
-          <Switch testID="charge" on={stopping} onChange={(on) => void live.setKnob("charge-limit", on ? CHARGE_STOP : 100)} />
+        <QuickRow label={`Stop charging at ${stopping ? limit : CHARGE_STOP}%`}>
+          <Switch testID="charge" on={stopping} label="Stop charging" onChange={(on) => void live.setKnob("charge-limit", on ? CHARGE_STOP : 100)} />
         </QuickRow>
       )}
-    </View>
-  );
-}
-
-/** A box on the Overview: a card with a small heading. */
-export function Box({ title, testID, children }: { title: string; testID: string; children: ReactNode }) {
-  const colors = useColors();
-  const surface = useSurface();
-  return (
-    <View
-      testID={testID}
-      style={{ flexDirection: "column", gap: 6, padding: 12, borderRadius: 10, backgroundColor: surface.card, borderWidth: 1, borderColor: colors.separator, minWidth: 0 }}
-    >
-      <Text style={{ fontSize: 11, fontWeight: "semibold", color: colors.textMuted }}>{title}</Text>
-      {children}
-    </View>
-  );
-}
-
-/** Words that go somewhere in the window, in the accent's ink (a link, not a button). */
-export function Link({ label, testID, onPress }: { label: string; testID: string; onPress: () => void }) {
-  const colors = useColors();
-  return (
-    <View testID={testID} focusable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} style={{ flexShrink: 0, borderRadius: 4, focusRingColor: colors.focusRing }}>
-      <Text numberOfLines={1} style={{ fontSize: 12, color: colors.accentInk }}>
-        {label}
-      </Text>
     </View>
   );
 }

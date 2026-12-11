@@ -1,8 +1,10 @@
 /**
- * ASUS Control's window: no sidebar; four tabs in the title bar's one row,
- * beside the window's controls (VS-1, VS-4): Overview, Fans, Lighting,
- * Advanced. A link inside a tab names a place, and tabs.ts says which tab
- * shows it. The Curve Optimizer's countdown is a sheet over it.
+ * ASUS Control's window: one chrome row, the window's controls and the tabs
+ * as one segmented control in its middle (Overview, Fans, Lighting,
+ * Advanced); the window's name gives its room to them, and stays its name
+ * for the Dock, the switcher and screen readers. Each tab is cards on the
+ * window's ground. A link inside a tab names a place, and tabs.ts says which
+ * tab shows it. The Curve Optimizer's countdown is a sheet over it.
  */
 
 import { AppWindow, Note, Segmented, useTitleBarInset } from "@dashi/ui";
@@ -13,9 +15,10 @@ import { AdvancedTab, KeepSheet, KEEP_SECONDS } from "./advanced.tsx";
 import { useLive } from "./controls.tsx";
 import { FansPane } from "./fans.tsx";
 import { LightingPane } from "./lighting.tsx";
+import { segmentWidth, WINDOW } from "./measures.ts";
 import { OverviewTab } from "./overview.tsx";
 
-export const WINDOW_SIZE = { width: 760, height: 480 } as const;
+export const WINDOW_SIZE = { width: WINDOW.width, height: WINDOW.height } as const;
 
 /** `start`: a tab, or a place an old pane or a link names ("battery" opens Advanced). */
 export function AsusWindow({ start = "overview" }: { start?: string }) {
@@ -37,14 +40,20 @@ export function AsusWindow({ start = "overview" }: { start?: string }) {
   const overlay = ask ? <KeepSheet seconds={KEEP_SECONDS} onKeep={keep} onRevert={revert} /> : undefined;
   const tabs = (
     <View style={{ flex: 1, flexDirection: "row", justifyContent: "center" }}>
-      <Segmented testID="tabs" options={TABS.map((each) => ({ value: each.id, label: each.label }))} value={tab} onChange={setTab} />
+      <Segmented
+        testID="tabs"
+        options={TABS.map((each) => ({ value: each.id, label: each.label }))}
+        value={tab}
+        segmentWidth={segmentWidth(WINDOW.tabs, TABS.length)}
+        onChange={setTab}
+      />
     </View>
   );
   // As wide as the controls' corner, so the tabs sit in the window's middle.
-  const balance = <View style={{ width: Math.max(0, inset.leading + 2) }} />;
+  const balance = <View style={{ width: inset.leading }} />;
   return (
-    <AppWindow title="ASUS Control" center={tabs} toolbar={balance} overlay={overlay}>
-      <ScrollView testID={`body:${tab}`} style={{ flex: 1, flexDirection: "column", gap: 16, padding: 16 }}>
+    <AppWindow title="ASUS Control" hideTitle titleSlot={tabs} toolbar={balance} overlay={overlay}>
+      <ScrollView testID={`body:${tab}`} style={{ flex: 1, flexDirection: "column", gap: WINDOW.gap, padding: WINDOW.pad }}>
         {state.failure && <Note>{state.failure}</Note>}
         {tab === "overview" && <OverviewTab onGo={(place) => setTab(tabFor(place))} />}
         {tab === "fans" && <FansPane />}

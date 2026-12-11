@@ -20,6 +20,7 @@ import { automaticReachable, chosenMode, type ModeChoice, modeLabel, modeOptions
 import { Slash } from "./slash.ts";
 import { LiveContext } from "./ui/controls.tsx";
 import { FAN } from "./ui/glyphs.ts";
+import { quickRowCount } from "./ui/parts.tsx";
 import { AsusPopover, popoverSize } from "./ui/popover.tsx";
 import { AsusWindow, WINDOW_SIZE } from "./ui/window.tsx";
 
@@ -36,10 +37,8 @@ let window: NativeHostTransport | null = null;
 /** The popover's rows under the modes: the keyboard, the lid (with a Slash bar), the charge limit. */
 function quickRows(): number {
   const state = live.getSnapshot();
-  const knobs = state.machine?.knobs ?? {};
-  const rows = [knobs["kbd-backlight"] !== undefined, state.slash !== null, knobs["charge-limit"] !== undefined].filter(Boolean).length;
   // Before the machine is known, room for all three.
-  return state.machine ? rows : 3;
+  return state.machine ? quickRowCount(state) : 3;
 }
 
 function openWindow(): void {

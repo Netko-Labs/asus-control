@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { dutyAt, thumbLayers } from "../src/curve.ts";
-import { dotLevel, levelName, litDots } from "../src/dots.ts";
+import { curveLayers, dutyAt } from "../src/curve.ts";
+import { levelName } from "../src/levels.ts";
 import type { PowerState } from "@dashi/applet";
 import { automaticReachable, chosenMode, modeInEffect, modeLabel, modeOfProfile, modeOptions } from "../src/modes.ts";
 import { recipeLine } from "../src/recipes.ts";
@@ -37,14 +37,7 @@ test("the temperature line: the last 30 minutes of samples, scaled into its box"
   expect(sparkline([54], 90, 20)).toBe("");
 });
 
-test("the keyboard's dots: a tap sets that level; the lowest again turns it off", () => {
-  expect(litDots(2, 3)).toEqual([true, true, false]);
-  expect(litDots(0, 3)).toEqual([false, false, false]);
-  expect(dotLevel(3, 1)).toBe(3);
-  expect(dotLevel(1, 3)).toBe(1);
-  expect(dotLevel(2, 2)).toBe(2);
-  expect(dotLevel(1, 1)).toBe(0);
-  expect(dotLevel(1, 0)).toBe(1);
+test("the keyboard light's levels by name", () => {
   expect(levelName(0)).toBe("Off");
   expect(levelName(3)).toBe("High");
 });
@@ -125,11 +118,16 @@ test("the Overview's lines: the recipe, what draws power, and the fan's place on
   expect(dutyAt(curve, 50)).toBe(100);
   expect(dutyAt(curve, 20)).toBe(50);
   expect(dutyAt(curve, 90)).toBe(150);
-  expect(thumbLayers(curve, { width: 100, height: 40, pad: 4 }, 50).dot).toContain("<circle");
-  expect(thumbLayers(curve, { width: 100, height: 40, pad: 4 }, null).dot).toBe("");
+  const plot = { width: 100, height: 40, pad: 4 };
+  // The fan's place on its curve at the live temperature, and none while it isn't known.
+  expect(curveLayers(curve, plot, null, 50).now).toContain("<circle");
+  expect(curveLayers(curve, plot, null, null).now).toBe("");
+  // A ring and a centre per point, drawn in the tint (no colour of their own).
+  expect(curveLayers(curve, plot, 1, null).curve.match(/<circle/g)).toHaveLength(2);
+  expect(curveLayers(curve, plot, 1, null).centres).not.toMatch(/#[0-9a-f]{3}/i);
 });
 
-test("the popover: 272 wide, about 230 tall, a row shorter without a Slash bar", () => {
-  expect(popoverSize(3)).toEqual({ width: 272, height: 232 });
-  expect(popoverSize(2).height).toBe(198);
+test("the popover: 304 wide as the board draws it, a row shorter without a Slash bar", () => {
+  expect(popoverSize(3).width).toBe(304);
+  expect(popoverSize(3).height - popoverSize(2).height).toBe(32);
 });

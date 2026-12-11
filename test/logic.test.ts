@@ -68,7 +68,8 @@ test("a dragged point stays between its neighbours: temperatures rising, duty no
   expect(nearest(points, at.x + 3, at.y - 3, plot)).toBe(3);
   expect(nearest(points, 0, 0, plot)).toBeNull();
   const layers = curveLayers(points, plot, 3, 54);
-  expect(layers.curve).toContain('r="7"');
+  // The held point is the larger ring.
+  expect(layers.curve).toContain('r="6"');
   expect(layers.now).toContain("stroke-dasharray");
   expect(curveLayers(points, plot, null, null).now).toBe("");
 });
