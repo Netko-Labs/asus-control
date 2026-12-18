@@ -113,6 +113,18 @@ disables the overlay's FPS limit.
 
 ### More controls in Dashi
 
+Open **Advanced → Power → Curve Optimizer**. Choose **All cores** for a
+single offset or **Per core** to adjust each core separately. Values are
+Curve Optimizer steps. Zero means stock. The range depends on the model
+and gives no guarantee of stability. Save your work first. A freeze can
+prevent recovery.
+
+**Try for 20 Seconds** requests a temporary change. **Revert** asks for
+the previous saved settings. If the trial expires, the hardware service
+requests zero even if the applet has closed. **Keep** saves the offsets
+with the current tuning limits for Dashi to restore after a clean boot
+and on resume. Profile import and export leave CPU offsets out.
+
 Open **Advanced → Graphics → Displays**. Supported laptop panels have a
 **Software brightness** slider. It dims that panel independently of the
 hardware brightness, external screens and Night Shift. **Reset** returns
