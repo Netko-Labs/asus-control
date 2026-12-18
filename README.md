@@ -31,13 +31,21 @@ what the running shell, firmware and drivers report.
 
 Dashi watches Steam game windows with a `steam_app_<id>` app ID and
 [GameMode](https://github.com/FeralInteractive/gamemode) clients. When the
-last game exits, Automatic goes back to the daily mode. Switching the power
-preset leaves graphics routing, voltage, charge level, lighting and fan
-curves alone.
+last game exits, Automatic goes back to the daily mode. Switching the
+power preset leaves graphics routing, voltage, clock offsets, charge
+level and lighting alone.
+
+On some GA403WR kernels the [ASUS Armoury driver](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/asus-armoury.c)
+requires an active fan curve before accepting CPU power limits. When the
+driver refuses that write and no curve is active, Dashi asks the firmware
+for the current mode's CPU fan curve, validates all eight points, enables
+it and retries the limit once. The driver can then mark the curve active
+even though every point came from ASUS. Restoring the firmware curve keeps
+the selected power limits wherever supported.
 
 The figures are starting points for the GA403WR. G14 owners reported
 [35 / 40 / 50 W on AC](https://www.reddit.com/r/ZephyrusG14/comments/1r9vt3d/boost_settings_ghelper/),
-[a 10–20 W range for Silent](https://www.reddit.com/r/ZephyrusG14/comments/1lxbsu7/)
+[15 W sustained for Silent](https://www.reddit.com/r/ZephyrusG14/comments/1r6zoqx/ghelper_presets_help/)
 and [diminishing gaming returns around 50 W on the HX 370](https://www.reddit.com/r/ZephyrusG14/comments/1kyos7z/).
 The battery and gaming burst limits are Dashi choices within the model's
 ranges. Actual power, temperatures, fan noise and frame rates depend on
@@ -88,7 +96,7 @@ so an exported curve can differ slightly. Keep a native export for recovery.
 | Area | What it controls |
 | --- | --- |
 | Overview | Live temperatures, watts, fan speeds, sensor history and the same mode as Dashi's battery menu. |
-| Fans | Edit eight points per supported fan and keep curves per mode and power source. Restore returns control to the firmware. |
+| Fans | Edit eight points per supported fan and keep curves per mode and power source. Restore loads the firmware's curve. |
 | Lighting | Keyboard brightness, idle timers for each power source, supported Aura effects and colours, and Slash animation, brightness, speed and when it runs. |
 | Advanced → Power | CPU power limits, boost, frequency cap and energy preference. Curve Optimizer requires a supported, unlocked interface and explicit confirmation. |
 | Advanced → Graphics | Integrated, Hybrid, Smart and Automatic through Dashi, supported NVIDIA power and temperature controls, MUX at next boot, panel refresh rate and overdrive. A display or active client can keep the GPU in use. |
@@ -103,11 +111,31 @@ toggles it in supported games. Use `dashi-game gamemoderun %command%` if
 the game also needs to register with GameMode. Off is the default and
 disables the overlay's FPS limit.
 
-This release does not implement custom AniMe Matrix media, XG Mobile
-dock activation, vendor-specific external ROG peripheral configuration,
-NVIDIA clock or voltage offsets, Windows-only display modes or ASUS's
-proprietary OLED dimming and driver installer. The GA403WR has a Slash
-bar. Dashi honours kernel lockdown and leaves unavailable controls disabled
+### More controls in Dashi
+
+Open **Advanced → Graphics → Displays**. Supported laptop panels have a
+**Software brightness** slider. It dims that panel independently of the
+hardware brightness, external screens and Night Shift. **Reset** returns
+it to 100%. This uses the graphics driver's gamma ramp. It makes no
+guarantee about flicker or panel power draw.
+
+Open **Advanced → Graphics → Graphics settings → Check clocks** to read
+an awake NVIDIA card's supported core and memory offsets. On a compatible
+[driver](https://docs.nvidia.com/deploy/nvml-api/620/api/group__nvmlDeviceQueries.html)
+you can review a change to one P0 offset. **Zero** selects the stock
+offset. Save your work before trying a change. An unstable clock can
+crash applications or the computer. Each trial requires administrator
+approval. Unless you press **Keep** within 30 seconds, the helper requests
+the old value back. A crash or driver failure can prevent recovery.
+Kept offsets last until the driver resets them. Profiles never set clocks.
+
+### Linux and model limits
+
+The GA403WR has a Slash bar. This release does not implement AniMe
+Matrix media, XG Mobile dock activation, vendor-specific external ROG
+peripheral configuration, NVIDIA voltage curves, AMD CPU temperature
+targets, ASUS's proprietary Visual Modes or Windows driver installation.
+Dashi honours kernel lockdown and leaves unavailable controls disabled
 or hidden. No profile can bypass those limits.
 
 ## Access and storage
