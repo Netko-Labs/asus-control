@@ -1,155 +1,158 @@
 # ASUS Control
 
-A Dashi applet for ASUS ROG and TUF laptops: everything ROG Control Center
-does, on top of Dashi's power modes instead of beside them. Named for what it
-controls; it draws no ASUS or ROG marks.
+An applet for ASUS ROG and TUF laptops running [Dashi](https://github.com/Netko-Labs/dashiOS).
+The menu bar shows CPU temperature when a sensor is available. Click the fan
+for the recent graph, modes, lights and 80% charge switch. Right-click to
+change modes or open the window. Control Center can also show **Lid light**,
+**Fans** and **CPU** tiles.
 
-Drawn with Dashi's own kit (`@dashi/ui`) and its tokens only, as the 0.11
-board draws it (`Asus.dc.html`): no colour or size of its own
-(`bun run check` refuses a hex colour or a literal measure in `src/`;
-`src/ui/measures.ts` holds the few measures the board names). Temperature
-is teal everywhere (its line, the fan's place on its curve).
+Version 0.4.0 uses Dashi 0.10 or newer. Use a build with the
+[version 8 applet protocol](https://github.com/Netko-Labs/dashiOS/blob/fix/g14-desktop/docs/applets.md)
+for file dialogs, laptop settings and automatic switching. Controls follow
+what the running shell, firmware and drivers report.
 
-- **In the menu bar**: a fan with the processor's temperature. A click opens
-  the popover, a right-click the modes and "Open ASUS Control…".
-- **The popover** (304 wide): a header (the name, and the live line of
-  temperature · fan · watts in tabular figures); the last 30 minutes of
-  temperature on a well; the mode as one segmented control (Auto, Quiet,
-  Balanced, Turbo; Auto where Dashi offers it); rows for Keyboard light (a
-  slider over its levels), Lid lights (a switch, with a Slash bar) and
-  "Stop charging at 80%" (a switch); a separator, then "Open ASUS
-  Control…".
-- **The window** (760 × 620): one chrome row, the tabs as a segmented
-  control in its middle: Overview, Fans, Lighting, Advanced. Every tab is
-  cards.
-  - **Overview**: Now (the processor's and the graphics card's temperatures
-    and the watts drawn, each fan's speed, the last 30 minutes), Power mode
-    (the modes as four tiles, what Automatic chose, the recipe in effect,
-    "Change limits…"), Fans (the curve you drag, with Restore and Apply),
-    Lighting and battery (the keyboard's level, the lid lights, the charge
-    limit); every sensor with its last hour in a card under them.
-  - **Fans**: 8 points per fan you drag, with the live temperature on the
-    curve; Apply and Restore.
-  - **Lighting**: the keyboard's level; the lid's Slash bar previewed as it
-    will play, its animation, brightness and speed, and when it shows (at
-    startup, at shutdown, asleep, on battery, with the lid closed, when the
-    battery is low).
-  - **Advanced**: each mode's recipe plugged in and on battery (with Restore
-    Defaults), the power limits now, the Curve Optimizer with a countdown
-    that puts it back unless kept, boost and the energy preference, the
-    graphics card's limits, panel overdrive, the charge limit to the
-    percent, and what the laptop's keys do.
-- **Its icon** (`assets/icon.svg`, what the store shows): the fan in teal's
-  night tone on Dashi's espresso tile. The store shows one icon in both
-  modes; `assets/icon-day.svg` is the day version (milk, teal's light tone)
-  for when it shows one per mode.
+## Set up a G14
 
-- **In Control Center** (Dashi 0.5's protocol 5, the `controls` permission):
-  three tiles you add from Control Center's Add list. **Lid light** turns
-  the Slash bar on and off and says its animation ("Not on this lid"
-  without one); **Fans** picks Quiet, Auto (the firmware's curves) or Max
-  (a round tile steps through them, a wide one's name lists them; the
-  choice is kept in `fans.json`); **CPU** reads the processor's
-  temperature and the fan ("71 °C · 3,400 rpm"; the fan alone when the
-  sensors don't say), and a press opens the popover. Dashi draws them; the
-  applet says their state (`src/controls.ts`). The keyboard light has no
-  tile here: Dashi's own Keyboard tile is the same light.
+1. Open **Profiles**. Choose **Current settings** and **Export current…**
+   to keep a copy. Save a second copy in the library if desired.
+2. Under **Automatic switching**, choose **Use preset** on a GA403WR.
+   This selects Automatic and the opt-in Everyday power limits.
+3. Pick **Automatic** again after a manual Quiet, Balanced or Turbo pick.
+   A firmware mode key pressed during Automatic holds the new mode until
+   the power source changes. Custom limits in **Advanced → Power** take
+   precedence over the selected defaults. Select **Factory** for the
+   original model limits.
 
-The old panes moved: Power to Overview (the mode) and Advanced (the
-recipes), Battery and Keys to Advanced, Sensors to Overview (`src/tabs.ts`
-maps each old name to its tab).
+| Everyday in Automatic | Mode | Sustained / slow / fast CPU limits | CPU boost |
+| --- | --- | --- | --- |
+| On AC | Balanced | 35 / 40 / 50 W | On |
+| On battery, including games | Quiet | 15 / 25 / 35 W | Off |
+| On AC with a detected game | Turbo | 50 / 65 / 80 W | On |
 
-## How it reaches the hardware
+Dashi watches Steam game windows with a `steam_app_<id>` app ID and
+[GameMode](https://github.com/FeralInteractive/gamemode) clients. When the
+last game exits, Automatic goes back to the daily mode. Switching the power
+preset leaves graphics routing, voltage, charge level, lighting and fan
+curves alone.
 
-Only through Dashi: dashi-hardware (`dev.dashi.Hardware1`, dashiOS
-`docs/hardware.md`) for every knob, fan curve, the Curve Optimizer and the
-lid's Slash bar (`Slash`, `SetSlash`), on the system bus through Dashi's
-sandbox proxy, with `busctl`. It reads the sensors from `/sys/class/hwmon`
-and `/sys/class/power_supply`, read-only. It writes no file outside its own
-home. A machine without a Slash bar has no lid row.
+The figures are starting points for the GA403WR. G14 owners reported
+[35 / 40 / 50 W on AC](https://www.reddit.com/r/ZephyrusG14/comments/1r9vt3d/boost_settings_ghelper/),
+[a 10–20 W range for Silent](https://www.reddit.com/r/ZephyrusG14/comments/1lxbsu7/)
+and [diminishing gaming returns around 50 W on the HX 370](https://www.reddit.com/r/ZephyrusG14/comments/1kyos7z/).
+The battery and gaming burst limits are Dashi choices within the model's
+ranges. Actual power, temperatures, fan noise and frame rates depend on
+the game, cooling and firmware.
 
-`applet.json` asks for exactly that: `hardware.power`, `hardware.lighting`
-(the keyboard and lid lights), `hardware.fans`, `hardware.tuning` (the last
-two ask for the password once, dashi-hardware's `tune` action),
-`power.mode` (Dashi's power mode, Automatic included, on the applets
-channel; below), and `controls` (its tiles in Control Center, which grants
-nothing else). No network, no files, no notifications.
+## Profiles and files
 
-## Recipes
+- Save the current settings under a name, select a saved profile, rename
+  it, save a copy or replace it with the current settings. **Apply…**
+  asks for confirmation. **Undo last apply…** restores the previous
+  snapshot. Deleting a saved entry leaves the current settings in effect.
+- **Export current…**, **Export profile…** and **Export all…** create
+  native JSON files. The library holds up to 32 profiles. If a collection
+  is too large for a single export, export profiles individually.
+- **Import…** shows the laptop model, settings and included curves.
+  Review the entries, then confirm to add copies. Duplicates get a number.
+  Use **Restore library…** to recover the library from before the import.
+  Hardware changes only when you apply a profile.
+- Native files use `dev.netko.asus.profile` or `dev.netko.asus.profiles`,
+  version 1. They carry the mode, automatic preferences, each power source's
+  edits and fan curves, charging and supported lights, panel overdrive and
+  game overlay settings. The applet checks the model, available controls,
+  value ranges, power limit order and all eight points of each fan curve.
+  Voltage offsets, GPU routing, firmware updates and key bindings stay local.
+- Dashi's file picker reads a regular JSON file up to 256 KiB, with a
+  30 KiB limit after compacting. Export picks a fresh name and writes a
+  private file. The applet receives the contents without access to the folder.
 
-Each mode's recipe starts as the model's (dashi-hardware's Describe). Edits
-are kept in this applet's home (`recipes.json`) and applied with one
-`SetMany` when they change and whenever the mode or the cable does. When
-Dashi's mode store takes edited recipes itself, this hands them over instead.
+### Moving to or from G-Helper
 
-## Why the id is `dev.netko.asus`
+Choose a copy of [G-Helper](https://g-helper.com/)'s `config.json` in
+**Import…**. Choose AC, battery or both because G-Helper shares each mode's
+limits between power sources. The importer recognises Balanced, Turbo,
+Silent and supported numbered custom modes. It carries over enabled power
+limits, CPU boost as on or off, CPU and GPU curves, GPU power and temperature
+settings, remembered cable modes and the charge limit. It skips commands,
+clock and voltage offsets, GPU switches and Windows-specific settings.
 
-Up to 0.3.0 this applet was `dev.netko.asus-control`, signed with an author key
-whose passphrase is lost. The catalog never lets an applet change its key: an update
-must be signed by the key in its `author.pub`, and a new key means a new applet.
-So from 0.3.1, ASUS Control is `dev.netko.asus`, signed with a new key
-(`author.pub`, key id 0E5D6F3B9960587F). The name is still ASUS Control.
-Someone with the old applet keeps it until they remove it and install this one.
-Dashi asks for this one's permissions again, because they are granted per id.
-Edited recipes don't carry over either: they live in the applet's home
-(`recipes.json`, below), which is per id too. Each mode starts again from the
-model's recipe. What the firmware keeps (the charge limit, the lights) stays as it was.
+**Export for G-Helper…** writes the compatible settings for one power
+source. Review that file and merge the desired keys into a backed-up
+Windows configuration. G-Helper stores fan speeds as whole percentages,
+so an exported curve can differ slightly. Keep a native export for recovery.
+
+## Where to find the controls
+
+| Area | What it controls |
+| --- | --- |
+| Overview | Live temperatures, watts, fan speeds, sensor history and the same mode as Dashi's battery menu. |
+| Fans | Edit eight points per supported fan and keep curves per mode and power source. Restore returns control to the firmware. |
+| Lighting | Keyboard brightness, idle timers for each power source, supported Aura effects and colours, and Slash animation, brightness, speed and when it runs. |
+| Advanced → Power | CPU power limits, boost, frequency cap and energy preference. Curve Optimizer requires a supported, unlocked interface and explicit confirmation. |
+| Advanced → Graphics | Integrated, Hybrid, Smart and Automatic through Dashi, supported NVIDIA power and temperature controls, MUX at next boot, panel refresh rate and overdrive. A display or active client can keep the GPU in use. |
+| Advanced → Battery | Health, charge limit, one full charge or a full-by time on weekdays or every day. |
+| Advanced → Gaming | Automatic Turbo, overlay visibility, corner and FPS limit. |
+| Advanced → Keys & devices | ROG, lighting, microphone and volume keys in Keyboard settings, startup sound, device settings, BIOS information and Packages → Updates. Firmware availability depends on [fwupd](https://github.com/fwupd/fwupd) and the vendor. |
+
+For the opt-in [MangoHud](https://github.com/flightlessmango/MangoHud)
+overlay, select a visible or hidden overlay in Gaming and put
+`dashi-game %command%` in a game's Steam launch options. Right Shift + F12
+toggles it in supported games. Use `dashi-game gamemoderun %command%` if
+the game also needs to register with GameMode. Off is the default and
+disables the overlay's FPS limit.
+
+This release does not implement custom AniMe Matrix media, XG Mobile
+dock activation, vendor-specific external ROG peripheral configuration,
+NVIDIA clock or voltage offsets, Windows-only display modes or ASUS's
+proprietary OLED dimming and driver installer. The GA403WR has a Slash
+bar. Dashi honours kernel lockdown and leaves unavailable controls disabled
+or hidden. No profile can bypass those limits.
+
+## Access and storage
+
+The applet uses Dashi's hardware helper on the system bus and reads sensors
+from `/sys/class/hwmon` and `/sys/class/power_supply`. Its permissions are
+`hardware.power`, `hardware.lighting`, `hardware.fans`, `hardware.tuning`,
+`power.mode` and `controls`. Custom tuning can require authentication.
+The applet has no general file access or network permission.
+
+Dashi owns power selection, the game and charging plan, graphics routing
+and keyboard shortcuts. In the applet's private home, `profiles.json`
+keeps the library, `active.json` keeps applied edits, and
+`before-import.json` and `before-apply.json` keep the two recovery points.
+The applet reads earlier `recipes.json` edits when migrating.
+
+## Author key
+
+Through 0.3.0 this applet used `dev.netko.asus-control`. That key's
+passphrase was lost. The catalog pins the author key to the applet ID.
+From 0.3.1 the ID is `dev.netko.asus` and the key in `author.pub` has ID
+`0E5D6F3B9960587F`. Moving from the older ID requires a separate install
+and consent. Firmware settings such as the charge limit can persist.
+
+To upgrade an existing signed install locally, place its matching
+`.minisig` alongside the package and use a Dashi build supporting
+`dashi-applet install --signed FILE`. It verifies the pinned author, ID,
+newer version and digest, keeps existing permission decisions for shared
+permissions, and retains the catalog for future updates.
 
 ## Developing
 
+Use sibling checkouts of dashiOS and mirin for the local SDK, Dashi UI,
+shape and mirin Metal packages. Use the Dashi development VM for UI and
+hardware checks. A fixture can run on a session bus with
+`DASHI_HARDWARE_BUS=session` and the GA403WR data in dashiOS.
+
 ```sh
-bun install                 # @dashi/applet, @dashi/ui and @mirinjs/metal from the Dashi and mirin checkouts beside this one
-bun run check               # the design check (no hex, no literal measures), the types, the tests
-bun test                    # the logic, and the popover and window on a stand-in G14
-bun run dev                 # in the menu bar with a "dev" badge (in Dashi's VM: bun run dev -- --vm)
-bun preview/main.tsx popover|overview|fans|lighting|advanced [--dark]
-                            # the popover or a tab on a made-up G14 (no hardware) and a Dashi on Balanced, for screenshots
-bun run pack                # dist/dev.netko.asus-<version>.dashi-applet
-bun run publish             # the pull request to Netko-Labs/dashi-applets, prepared locally
+bun install
+bun run check
+bun run dev -- --vm
+bun run pack
 ```
 
-The dependencies are by path, to sibling checkouts (`file:../dashiOS/packages/applet`,
-`../dashiOS/packages/dashi-ui`, `../mirin/packages/mirin-metal`, and the SDK's own
-`@dashi/shape` through `overrides`) until @dashi/applet is published; the catalog's CI points them at its own checkouts when it rebuilds a
-version. With `DASHI_HARDWARE_BUS=session`, dashi-hardware is looked for on the session
-bus: a fake G14 (`dashi-hardware --sysfs-root data/fixtures/ga403wr serve` in dashiOS).
-
-## Automatic
-
-The modes are Dashi's own: the same store Control Center and Settings use,
-Automatic included. Dashi 0.5 tells an applet with `power.mode` its power
-mode on the applets channel (protocol 4; dashiOS `docs/applets.md`,
-"Version 4"): the choice, the mode in effect, and what Automatic chose and
-why. ASUS Control asks Dashi for a pick there, so a tile pressed here is a
-pick in Control Center, and Dashi decides and applies the mode:
-
-- the Automatic tile can be pressed, and is the one filled while Automatic
-  is on (the tooltip and the window say which mode it runs now, and why, in
-  Dashi's words);
-- the window's mode control has four choices, Automatic first;
-- the right-click menu lists Automatic above the modes.
-
-`automaticReachable` in `src/modes.ts` is the detection: Dashi's state
-arrived (`AppletsClient.powerMode` isn't null). On an older Dashi it never
-does, and ASUS Control works as 0.1 did: it sets the platform profile
-through dashi-hardware, which Dashi's mode store takes as a key press (a
-mode picked here while Dashi is on Automatic holds until the cable
-changes, as Fn F5 does), the Automatic tile is shown and can't be pressed,
-and the window's mode control lists the three modes.
-
-This version needs Dashi 0.5 (`"dashi": ">=0.5"`): Dashi 0.4 doesn't know
-the `power.mode` permission, so it offers 0.1.1 there instead. The fallback
-covers the moments the shell is restarting.
-
-## To check on the machine
-
-- The Slash animations (dashi-hardware's ids, ported from asusctl's rog-slash
-  `SlashMode`): check each against the lid, and the preview's likeness of it.
-- The live numbers are in tabular figures where the Metal host draws them
-  (`@dashi/ui`'s `FigureText`); an older host draws its own figures.
-- The package's watts come from amdgpu's `power1_average` (the APU's
-  package power); on an Intel machine the line shows the battery's draw.
-- The keyboard light's "off after, on battery" waits for Dashi's power
-  recipes to carry it (it isn't a dashi-hardware knob).
+The check covers design tokens, types, tests and rendering with a simulated
+G14. In the VM, `bun preview/main.tsx profiles --dark` previews one tab.
+Other choices are `popover`, `overview`, `fans`, `lighting` and `advanced`.
+The package is written to `dist/`. Publishing is a separate operation.
 
 MIT licensed.
