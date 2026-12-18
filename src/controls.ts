@@ -16,8 +16,11 @@ import { join } from "node:path";
 import type { ControlAction, ControlsApi } from "@dashi/applet";
 import type { Point } from "./hardware.ts";
 import type { Live, LiveState } from "./live.ts";
+import { modeInEffect } from "./modes.ts";
+import { slot } from "./profiles.ts";
 import { formatWhole, liveNumbers } from "./sensors.ts";
 import { modeName } from "./slash.ts";
+import type { Selection } from "./tuning.ts";
 
 export const FAN_CHOICES = ["Quiet", "Auto", "Max"] as const;
 export type FanChoice = (typeof FAN_CHOICES)[number];
@@ -81,11 +84,27 @@ export function writeFanChoice(choice: FanChoice, path = fansPath()): void {
   }
 }
 
-/** Sets every fan that takes a curve to the choice's (Auto: the firmware's). */
-export async function applyFans(live: Live, choice: FanChoice): Promise<void> {
-  const machine = live.getSnapshot().machine;
-  if (choice === "Auto") return live.hardware.resetFanCurves();
-  for (const fan of machine?.fans.filter((each) => each.curve) ?? []) await live.hardware.setFanCurve(fan.id, fanCurve(choice));
+/** The selected curve belongs to one mode and one source. The firmware
+ * controls the other combinations until the user chooses otherwise. */
+export function fanSelection(state: LiveState): Selection | null {
+  const mode = modeInEffect(state.machine?.knobs["platform-profile"], state.power);
+  return mode ? { mode, column: state.power?.column ?? (state.plugged ? "plugged" : "battery") } : null;
+}
+export function fanChoice(state: LiveState, where = fanSelection(state)): FanChoice | "Custom" {
+  if (!where) return "Auto";
+  const curves = state.fans[slot(where.mode, where.column)];
+  if (!curves || !Object.keys(curves).length) return "Auto";
+  const fans = state.machine?.fans.filter((f) => f.curve) ?? [];
+  for (const preset of ["Quiet", "Max"] as const) {
+    const points = JSON.stringify(fanCurve(preset));
+    if (fans.length && fans.every((fan) => JSON.stringify(curves[fan.id]) === points)) return preset;
+  }
+  return "Custom";
+}
+export async function applyFans(live: Live, choice: FanChoice, where?: Selection): Promise<void> {
+  const fans = live.getSnapshot().machine?.fans.filter((each) => each.curve) ?? [];
+  const values = choice === "Auto" ? null : Object.fromEntries(fans.map((fan) => [fan.id, fanCurve(choice)]));
+  await live.setFans(values, where);
 }
 
 /** What a press on a tile does; returns the fans' new choice when it changed them. */
@@ -107,7 +126,6 @@ export async function act(live: Live, id: string, action: ControlAction): Promis
  * Returns what stops it.
  */
 export function connectControls(live: Live, controls: ControlsApi, openPopover: () => void): () => void {
-  let fans = readFanChoice();
   /** What each tile was last told: only a tile that changed is sent again. */
   const told = new Map<string, string>();
   const send = (id: string, state: Parameters<ControlsApi["update"]>[1] | null): void => {
@@ -117,9 +135,10 @@ export function connectControls(live: Live, controls: ControlsApi, openPopover: 
     controls.update(id, state);
   };
   const tell = (): void => {
-    const states = tileStates(live.getSnapshot(), fans);
+    const actual = fanChoice(live.getSnapshot());
+    const states = tileStates(live.getSnapshot(), actual === "Custom" ? "Auto" : actual);
     send("lid", states.lid);
-    send("fans", states.fans ? { choice: states.fans.choice, detail: states.fans.choice } : null);
+    send("fans", states.fans ? { ...(actual === "Custom" ? {} : { choice: actual }), detail: actual } : null);
     send("cpu", states.cpu);
   };
   const stops = [
@@ -127,13 +146,7 @@ export function connectControls(live: Live, controls: ControlsApi, openPopover: 
     ...(["lid", "fans"] as const).map((id) =>
       controls.on(id, (action) => {
         void act(live, id, action)
-          .then((choice) => {
-            if (choice) {
-              fans = choice;
-              writeFanChoice(choice);
-            }
-            tell();
-          })
+          .then(tell)
           .catch((error) => live.reportFailure(error));
       }),
     ),

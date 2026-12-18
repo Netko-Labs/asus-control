@@ -12,15 +12,15 @@ import { FigureText, Segmented, Slider, SPACE, Switch, TextLink, TYPE, useColors
 import { Text, View } from "@mirinjs/metal";
 import { levelName } from "../levels.ts";
 import { modeInEffect } from "../modes.ts";
-import { effective, recipeLine } from "../recipes.ts";
+import { defaultsFor, effective, recipeLine } from "../recipes.ts";
 import { formatWhole, liveNumbers } from "../sensors.ts";
 import type { TabId } from "../tabs.ts";
 import { BigFigure, Card, CardNote, FigureTile, Pair } from "./cards.tsx";
 import { useLive } from "./controls.tsx";
 import { CurveActions, CurvePlot, useFanCurve } from "./fan-curve.tsx";
 import { CARD, CURVE_PLOT, GRAPH, HALF_CARD_INNER, segmentWidth, WINDOW } from "./measures.ts";
-import { TemperatureGraph } from "./parts.tsx";
 import { ModeTiles } from "./mode-tiles.tsx";
+import { TemperatureGraph } from "./parts.tsx";
 import { SensorsCard } from "./sensors.tsx";
 
 function NowCard() {
@@ -66,7 +66,7 @@ function PowerCard({ onGo }: { onGo: (place: string) => void }) {
     <Card title="Power mode" testID="box:power">
       <ModeTiles gap={SPACE.m} />
       {why && <CardNote>{`${why}.`}</CardNote>}
-      {running && <CardNote>{recipeLine(running, column, effective(running, column, machine.recipes, state.edits, machine.knobs))}</CardNote>}
+      {running && <CardNote>{recipeLine(running, column, effective(running, column, defaultsFor(machine, state.power), state.edits, machine.knobs))}</CardNote>}
       <View style={{ flexDirection: "row" }}>
         <TextLink testID="go:limits" label="Change limits…" onPress={() => onGo("limits")} />
       </View>
@@ -78,7 +78,12 @@ function FansCard() {
   const { state } = useLive();
   const fan = state.machine?.fans.find((each) => each.curve) ?? null;
   const curve = useFanCurve(fan?.id ?? null);
-  if (!fan) return <Card title="Fans" testID="box:fans"><CardNote>This machine's fans don't take a custom curve.</CardNote></Card>;
+  if (!fan)
+    return (
+      <Card title="Fans" testID="box:fans">
+        <CardNote>This machine's fans don't take a custom curve.</CardNote>
+      </Card>
+    );
   return (
     <Card title="Fans" detail={`${fan.label} curve`} testID="box:fans">
       <CurvePlot curve={curve} height={CURVE_PLOT.small} now={liveNumbers(state.readings).celsius} testID="fan-thumb" />
@@ -120,11 +125,11 @@ function LightingCard() {
         <View style={{ flexDirection: "column" }}>
           <View style={row}>
             <Text style={words}>Stop charging at</Text>
-            <FigureText style={{ ...words, fontWeight: WEIGHT.semibold }}>{`${Number(charge.value)}%`}</FigureText>
+            <FigureText style={{ ...words, fontWeight: WEIGHT.semibold }}>{`${Number(state.power?.plan?.chargeLimit ?? charge.value)}%`}</FigureText>
           </View>
           <Slider
             testID="overview-charge"
-            value={Number(charge.value)}
+            value={Number(state.power?.plan?.chargeLimit ?? charge.value)}
             range={{ min: charge.min ?? 20, max: charge.max ?? 100, step: 5 }}
             width={HALF_CARD_INNER}
             onCommit={(value) => void live.setKnob("charge-limit", value)}

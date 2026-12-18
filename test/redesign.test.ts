@@ -42,8 +42,8 @@ test("the keyboard light's levels by name", () => {
   expect(levelName(3)).toBe("High");
 });
 
-test("tabs: four, and every old pane and link lands on one", () => {
-  expect(TABS.map((tab) => tab.label)).toEqual(["Overview", "Fans", "Lighting", "Advanced"]);
+test("tabs: five, and every old pane and link lands on one", () => {
+  expect(TABS.map((tab) => tab.label)).toEqual(["Overview", "Profiles", "Fans", "Lighting", "Advanced"]);
   expect(tabFor("power")).toBe("overview");
   expect(tabFor("sensors")).toBe("overview");
   expect(tabFor("battery")).toBe("advanced");

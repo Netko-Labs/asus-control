@@ -1,11 +1,11 @@
 {
   "id": "dev.netko.asus",
   "name": "ASUS Control",
-  "version": "0.3.1",
-  "dashi": ">=0.5",
+  "version": "0.4.0",
+  "dashi": ">=0.10",
   "entry": "src/main.tsx",
-  "summary": "Fans, power and lights for ROG and TUF laptops.",
-  "description": "Power modes in sync with Fn F5, their recipes plugged in and on battery, fan curves you drag, the lid's Slash bar previewed as it will play, the keyboard light, sensors with an hour of history, and the advanced controls: the Curve Optimizer with a countdown, power limits, boost and the graphics card's limits. On top of Dashi's own power modes, not beside them; the lid light, the fans and the processor are tiles in Control Center too.",
+  "summary": "Profiles, power, fans and lights for ROG and TUF laptops.",
+  "description": "Save and share laptop profiles. Import compatible G-Helper settings, choose modes for AC, battery and games, and tune power limits and fan curves. Manage charging, graphics, keyboard and lid lighting. Check temperatures, battery health and fan speeds. Controls follow the features available on your laptop.",
   "author": {
     "name": "Netko Labs",
     "url": "https://github.com/Netko-Labs"

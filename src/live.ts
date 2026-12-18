@@ -11,7 +11,7 @@ import { type FanEdits, type Profile, parseProfile, slot, snapshot, type Target 
 import { pluggedIn } from "./recipes.ts";
 import { History, type Reading, readSensors } from "./sensors.ts";
 import type { Slash, SlashState } from "./slash.ts";
-import { changed, ready, selection, Tuner } from "./tuning.ts";
+import { changed, ready, type Selection, selection, Tuner } from "./tuning.ts";
 
 export interface LiveState {
   machine: Machine | null;
@@ -210,16 +210,16 @@ export class Live {
     });
   }
 
-  async setFans(values: Record<string, Point[]> | null): Promise<void> {
+  async setFans(values: Record<string, Point[]> | null, editing?: Selection): Promise<void> {
     await this.serial(async () => {
       const target = this.target();
       const where = selection(target, this.state.plugged);
       if (!where) throw new Error("Choose a power mode first.");
-      const key = slot(where.mode, where.column);
+      const key = slot(editing?.mode ?? where.mode, editing?.column ?? where.column);
       const fans = { ...this.state.fans };
       if (values) fans[key] = { ...fans[key], ...values };
       else delete fans[key];
-      await this.tuner.change(target, where, { edits: this.state.edits, fans }, null, !values);
+      await this.tuner.change(target, where, { edits: this.state.edits, fans }, null, !values && key === slot(where.mode, where.column));
       this.publish();
     });
   }

@@ -41,11 +41,11 @@ export const WELL_HEIGHT = GRAPH.pad + GRAPH.height + SPACE.xxs + TYPE.panel.mic
 /** A segmented control as wide as `room`, its `count` segments equal (the track's inset at both ends). */
 export const segmentWidth = (room: number, count: number): number => Math.floor((room - 2 * SEGMENTED_WINDOW.inset) / Math.max(count, 1));
 
-/** The window: 760 × 620; the tabs 360 wide in the chrome row; the content 20 in, cards 16 apart. */
+/** The window: 760 × 620; the tabs 450 wide in the chrome row; the content 20 in, cards 16 apart. */
 export const WINDOW = {
   width: 760,
   height: 620,
-  tabs: 360,
+  tabs: 450,
   pad: SPACE.sheet,
   gap: SPACE.page,
 } as const;

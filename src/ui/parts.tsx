@@ -8,9 +8,9 @@
 import { FigureText, Segmented, Slider, SPACE, Switch, TYPE, toneOf, useColors, useDark, useSurface, withAlpha } from "@dashi/ui";
 import { Svg, Text, View } from "@mirinjs/metal";
 import type { ReactNode } from "react";
-import { type ModeChoice, chosenMode, modeOptions, shortModeLabel } from "../modes.ts";
-import { downsample, formatWhole, liveNumbers, recent, sparkline } from "../sensors.ts";
 import type { LiveState } from "../live.ts";
+import { chosenMode, type ModeChoice, modeOptions, shortModeLabel } from "../modes.ts";
+import { downsample, formatWhole, liveNumbers, recent, sparkline } from "../sensors.ts";
 import { useLive } from "./controls.tsx";
 import { GRAPH, GRAPH_WIDTH, POPOVER, POPOVER_INNER, segmentWidth } from "./measures.ts";
 
@@ -47,7 +47,10 @@ export function TemperatureGraph({ width = GRAPH_WIDTH }: { width?: number }) {
   const { live } = useLive();
   const { height, line } = GRAPH;
   // A point every 4 points or so: the samples are whole degrees, and averaging them draws the trend, not the rounding.
-  const path = sparkline(downsample(recent(live.history.of("cpu"), GRAPH.minutes), Math.max(2, Math.round(width / 4))), width, height, { minSpan: 8, inset: line });
+  const path = sparkline(downsample(recent(live.history.of("cpu"), GRAPH.minutes), Math.max(2, Math.round(width / 4))), width, height, {
+    minSpan: 8,
+    inset: line,
+  });
   const svg = (body: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${body}</svg>`;
   const at = { position: "absolute" as const, left: 0, top: 0 };
   const micro = { fontSize: TYPE.panel.micro.size, color: colors.textMuted };
@@ -55,7 +58,14 @@ export function TemperatureGraph({ width = GRAPH_WIDTH }: { width?: number }) {
     <View
       testID="temperature-line"
       accessibilityLabel={`CPU temperature, last ${GRAPH.minutes} minutes`}
-      style={{ flexShrink: 0, borderRadius: GRAPH.radius, backgroundColor: surface.field, paddingTop: GRAPH.pad, paddingHorizontal: GRAPH.pad, paddingBottom: GRAPH.foot }}
+      style={{
+        flexShrink: 0,
+        borderRadius: GRAPH.radius,
+        backgroundColor: surface.field,
+        paddingTop: GRAPH.pad,
+        paddingHorizontal: GRAPH.pad,
+        paddingBottom: GRAPH.foot,
+      }}
     >
       <View style={{ width, height, position: "relative" }}>
         {path && (
@@ -133,7 +143,7 @@ export function QuickRows() {
   const keyboard = knobs["kbd-backlight"];
   const charge = knobs["charge-limit"];
   const levels = state.machine?.lighting.keyboardLevels ?? keyboard?.max ?? null;
-  const limit = Number(charge?.value ?? 100);
+  const limit = Number(state.power?.plan?.chargeLimit ?? charge?.value ?? 100);
   const stopping = limit < 100;
   return (
     <View style={{ flexDirection: "column", flexShrink: 0 }}>

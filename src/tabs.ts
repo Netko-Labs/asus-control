@@ -1,5 +1,5 @@
 /**
- * The window's four tabs, in the title bar's one row, and where everything
+ * The window's five tabs, in the title bar's one row, and where everything
  * the old seven panes held went: Power and Sensors to Overview (the mode,
  * the live numbers, every sensor under the boxes), Battery and Keys to
  * Advanced (with the recipes, the power limits, the Curve Optimizer and the
@@ -9,6 +9,7 @@
 
 export const TABS = [
   { id: "overview", label: "Overview" },
+  { id: "profiles", label: "Profiles" },
   { id: "fans", label: "Fans" },
   { id: "lighting", label: "Lighting" },
   { id: "advanced", label: "Advanced" },
@@ -20,6 +21,7 @@ const PLACES: Readonly<Record<string, TabId>> = {
   overview: "overview",
   power: "overview",
   sensors: "overview",
+  profiles: "profiles",
   fans: "fans",
   curve: "fans",
   lighting: "lighting",

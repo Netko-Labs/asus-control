@@ -120,3 +120,21 @@ test("apply is explicit, backup precedes first write and undo restores every set
   expect(power.plan?.chargeLimit).toBe(80);
   expect(live.capture("Before applying")).toEqual(before);
 });
+
+test("editing a fan in an inactive column changes only its saved curve, and Restore there leaves the running fans alone", async () => {
+  const { live, calls, swap } = await rig();
+  const where = { mode: "balanced", column: "battery" } as const;
+  const fans = () => calls.filter((c) => c[4] === "SetFanCurve" || c[4] === "ResetFanCurves");
+  await live.setFans({ cpu: fanCurve("Quiet") }, where);
+  expect(fans()).toHaveLength(0);
+  expect(live.getSnapshot().fans["balanced/battery"]?.cpu).toEqual(fanCurve("Quiet"));
+  await live.setFans(null, where);
+  expect(fans()).toHaveLength(0);
+  await live.setFans({ cpu: fanCurve("Quiet") }, where);
+  swap("balanced", "battery", 2);
+  await live.tick();
+  expect(fans().map((c) => c[4])).toEqual(["SetFanCurve"]);
+  swap("balanced", "plugged", 3);
+  await live.tick();
+  expect(fans().map((c) => c[4])).toEqual(["SetFanCurve", "ResetFanCurves"]);
+});

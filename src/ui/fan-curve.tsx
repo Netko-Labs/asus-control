@@ -9,8 +9,11 @@
 import { Button, Note, SPACE, TYPE, useColors, useSurface } from "@dashi/ui";
 import { type Bounds, Svg, Text, View } from "@mirinjs/metal";
 import { useEffect, useRef, useState } from "react";
+import { fanSelection } from "../controls.ts";
 import { curveLayers, fromPlot, isValidCurve, movePoint, nearest, type Plot } from "../curve.ts";
 import type { Point } from "../hardware.ts";
+import { slot } from "../profiles.ts";
+import type { Selection } from "../tuning.ts";
 import { useLive } from "./controls.tsx";
 import { CURVE_PLOT } from "./measures.ts";
 import { useTemperatureColour } from "./parts.tsx";
@@ -24,12 +27,21 @@ export interface FanCurve {
 }
 
 /** A fan's curve as dashi-hardware has it, edited here until applied. */
-export function useFanCurve(fan: string | null): FanCurve {
-  const { live } = useLive();
+export function useFanCurve(fan: string | null, editing?: Selection): FanCurve {
+  const { live, state } = useLive();
+  const source = editing ?? fanSelection(state);
+  const key = source ? slot(source.mode, source.column) : "";
+  const saved = fan ? state.fans[key]?.[fan] : null;
+  const revision = state.power?.recipeRevision;
   const [points, setPoints] = useState<Point[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   useEffect(() => {
-    if (!fan) return;
+    if (!fan || !key || revision === null) return;
+    setMessage(null);
+    if (saved) {
+      setPoints(saved);
+      return;
+    }
     let current = true;
     setPoints(null);
     live.hardware
@@ -39,7 +51,7 @@ export function useFanCurve(fan: string | null): FanCurve {
     return () => {
       current = false;
     };
-  }, [fan, live]);
+  }, [fan, live, key, saved, revision]);
   const fail = (error: unknown): void => setMessage(String(error));
   return {
     points,
@@ -47,17 +59,17 @@ export function useFanCurve(fan: string | null): FanCurve {
     message,
     restore: () => {
       if (!fan) return;
-      void live.hardware
-        .resetFanCurves()
+      void live
+        .setFans(null, editing)
         .then(() => live.hardware.fanCurve(fan))
         .then(setPoints)
         .catch(fail);
     },
     apply: () => {
       if (!fan || !points) return;
-      void live.hardware
-        .setFanCurve(fan, points)
-        .then(() => setMessage("Applied."))
+      void live
+        .setFans({ [fan]: points }, editing)
+        .then(() => setMessage("Saved."))
         .catch(fail);
     },
   };
@@ -127,7 +139,14 @@ export function CurveActions({ curve, testPrefix = "fan" }: { curve: FanCurve; t
         </View>
         <View style={{ flexDirection: "row", gap: SPACE.m, flexShrink: 0 }}>
           <Button label="Restore" size="small" testID={`${testPrefix}-restore`} onPress={curve.restore} />
-          <Button label="Apply" size="small" testID={`${testPrefix}-apply`} primary disabled={!curve.points || !isValidCurve(curve.points)} onPress={curve.apply} />
+          <Button
+            label="Apply"
+            size="small"
+            testID={`${testPrefix}-apply`}
+            primary
+            disabled={!curve.points || !isValidCurve(curve.points)}
+            onPress={curve.apply}
+          />
         </View>
       </View>
       {curve.message && <Note>{curve.message}</Note>}
