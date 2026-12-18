@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ControlAction, type ControlsApi, parseManifest } from "@dashi/applet";
 import manifest from "../applet.json" with { type: "json" };
-import { act, connectControls, fanCurve, readFanChoice, tileStates, writeFanChoice } from "../src/controls.ts";
+import { act, connectControls, fanChoice, fanCurve, tileStates } from "../src/controls.ts";
 import { Hardware } from "../src/hardware.ts";
 import { Live } from "../src/live.ts";
 import type { Reading } from "../src/sensors.ts";
@@ -24,7 +24,12 @@ const READINGS: Reading[] = [
 
 async function machine() {
   const { bus, calls, slash } = fakeBus();
-  const live = new Live(new Hardware(bus), new Slash(bus), () => READINGS, () => true);
+  const live = new Live(
+    new Hardware(bus),
+    new Slash(bus),
+    () => READINGS,
+    () => true,
+  );
   await live.tick();
   return { live, calls, slash };
 }
@@ -114,9 +119,7 @@ test("connected: the tiles' state goes to Dashi, presses come back, and a label 
     expect(opened).toBe(1);
     stop();
     expect(handlers.size).toBe(0);
-    writeFanChoice("Quiet", join(home, "fans.json"));
-    expect(readFanChoice(join(home, "fans.json"))).toBe("Quiet");
-    expect(readFanChoice(join(home, "missing.json"))).toBe("Auto");
+    expect(fanChoice(live.getSnapshot())).toBe("Auto");
   } finally {
     process.env.HOME = previous;
     rmSync(home, { recursive: true, force: true });

@@ -34,6 +34,9 @@ export function summary(profile: Profile): string[] {
   if (plan?.automaticPlugged) source.push(`${modeLabel(plan.automaticPlugged)} on AC`);
   if (plan?.automaticBattery) source.push(`${modeLabel(plan.automaticBattery)} on battery`);
   if (plan?.boostGames !== undefined) source.push(`Game boost ${words(plan.boostGames)}`);
+  if (plan?.gameOverlay !== undefined) source.push(`Game overlay ${plan.gameOverlay}`);
+  if (plan?.gameOverlayPosition && plan.gameOverlay !== "off") source.push(plan.gameOverlayPosition);
+  if (plan?.gameFpsLimit !== undefined && plan.gameOverlay !== "off") source.push(plan.gameFpsLimit ? `${plan.gameFpsLimit} FPS` : "Unlimited FPS");
   if (plan?.recipeSet !== undefined) source.push(`Limits ${plan.recipeSet ?? "factory"}`);
   const equipment = [];
   const charge = plan?.chargeLimit ?? devices["charge-limit"];

@@ -10,9 +10,6 @@
  * Pure parts first (what each tile says, the fan presets), then `connectControls`.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import type { ControlAction, ControlsApi } from "@dashi/applet";
 import type { Point } from "./hardware.ts";
 import type { Live, LiveState } from "./live.ts";
@@ -58,30 +55,9 @@ export function tileStates(state: LiveState, fans: FanChoice): TileStates {
       : machine
         ? { on: false, detail: "Not on this lid" }
         : null,
-    fans: machine && machine.fans.some((fan) => fan.curve) ? { choice: fans } : null,
+    fans: machine?.fans.some((fan) => fan.curve) ? { choice: fans } : null,
     cpu: words ? { detail: words } : null,
   };
-}
-
-/** Where the fans' choice is kept, in the applet's home. */
-export const fansPath = (home = homedir()): string => join(home, "fans.json");
-
-export function readFanChoice(path = fansPath()): FanChoice {
-  try {
-    const value: unknown = JSON.parse(readFileSync(path, "utf8"));
-    const choice = typeof value === "object" && value !== null ? (value as { choice?: unknown }).choice : null;
-    return isFanChoice(choice) ? choice : "Auto";
-  } catch {
-    return "Auto";
-  }
-}
-
-export function writeFanChoice(choice: FanChoice, path = fansPath()): void {
-  try {
-    writeFileSync(path, `${JSON.stringify({ choice })}\n`);
-  } catch {
-    // Kept in memory only; the next start says Auto.
-  }
 }
 
 /** The selected curve belongs to one mode and one source. The firmware

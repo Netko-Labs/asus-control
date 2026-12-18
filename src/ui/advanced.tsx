@@ -15,6 +15,7 @@ import { BatterySection } from "./battery.tsx";
 import { Card, CardNote, CardRows } from "./cards.tsx";
 import { SliderValue, useLive } from "./controls.tsx";
 import { DeviceLinks } from "./device-links.tsx";
+import { GamingSection } from "./gaming.tsx";
 import { GraphicsCard } from "./graphics.tsx";
 import { type Trial, Undervolt } from "./optimizer.tsx";
 import { choicesShown, limitsFor, RecipesSection } from "./power.tsx";
@@ -105,6 +106,7 @@ const SECTIONS = [
   { value: "power", label: "Power" },
   { value: "graphics", label: "Graphics" },
   { value: "battery", label: "Battery" },
+  { value: "gaming", label: "Gaming" },
   { value: "keys", label: "Keys & devices" },
 ] as const;
 export function AdvancedTab({ onAsk, initial, revision }: { onAsk: (ask: Trial) => void; initial: string; revision: number }) {
@@ -137,6 +139,7 @@ export function AdvancedTab({ onAsk, initial, revision }: { onAsk: (ask: Trial) 
         </>
       )}
       {section === "battery" && <BatterySection />}
+      {section === "gaming" && <GamingSection />}
       {section === "keys" && (
         <>
           <KeysCard />

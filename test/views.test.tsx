@@ -274,7 +274,7 @@ test("advanced routes graphics safely, confirms MUX changes, and keeps charge sc
     automatic: true,
     failed: false,
     why: "AC",
-    plan,
+    plan: { ...plan, gameOverlay: "off", gameFpsLimit: 0, gameOverlayPosition: "top-left" },
     graphics: { choice: "automatic", current: "hybrid", display: true, switchable: true, status: "awake", inUse: false },
     panel: { current: 120000, fast: 120000, battery: 60000, automatic: true },
   };
@@ -304,8 +304,11 @@ test("advanced routes graphics safely, confirms MUX changes, and keeps charge sc
     await press("advanced-section:battery");
     await press("full-once");
     await press("scheduled-charge");
+    await press("advanced-section:gaming");
+    await press("game-overlay:shown");
     await press("advanced-section:keys");
     await press("open-keyboard");
+    await press("open-updates");
     await press("boot-sound");
     expect(setCalls(calls, "boot-sound")).toEqual(["false"]);
     expect(requests).toEqual([
@@ -313,7 +316,9 @@ test("advanced routes graphics safely, confirms MUX changes, and keeps charge sc
       { type: "laptop", refresh: "battery" },
       { choice: "automatic", partial: { chargeLimit: 80, fullChargeOnce: true } },
       { choice: "automatic", partial: { fullBy: null } },
+      { choice: "automatic", partial: { gameOverlay: "shown" } },
       { type: "laptop", pane: "keyboard" },
+      { type: "laptop", pane: "updates" },
     ]);
   } finally {
     stop();
