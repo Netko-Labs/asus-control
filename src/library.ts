@@ -59,8 +59,12 @@ export function suggestedFile(name: string): string {
   const label = name
     .replace(/[^\p{L}\p{N} _-]+/gu, " ")
     .replace(/^[ _-]+/, "")
-    .trim();
-  return `${label || "ASUS Control"}.json`;
+    .replace(/ +/g, " ")
+    .trimEnd();
+  // Dashi's file portal permits 48 Unicode characters before the suffix.
+  // A G-Helper prefix can take a valid 40-character profile past that.
+  const leaf = Array.from(label).slice(0, 48).join("").trimEnd();
+  return `${leaf || "ASUS Control"}.json`;
 }
 
 function unique(name: string, profiles: Profile[]): string {
@@ -68,7 +72,11 @@ function unique(name: string, profiles: Profile[]): string {
   if (!names.has(name.toLowerCase())) return name;
   for (let count = 2; count <= MAX_SAVED + 1; count++) {
     const extra = ` ${count}`;
-    const next = name.slice(0, 40 - extra.length) + extra;
+    const next =
+      name
+        .slice(0, 40 - extra.length)
+        .replace(/\p{Cs}$/u, "")
+        .trimEnd() + extra;
     if (!names.has(next.toLowerCase())) return next;
   }
   throw new Error("Make space for another profile.");

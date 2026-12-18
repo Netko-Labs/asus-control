@@ -6,7 +6,7 @@ for the recent graph, modes, lights and 80% charge switch. Right-click to
 change modes or open the window. Control Center can also show **Lid light**,
 **Fans** and **CPU** tiles.
 
-Version 0.4.0 uses Dashi 0.10 or newer. Use a build with the
+Version 0.4.1 uses Dashi 0.10 or newer. Use a build with the
 [version 8 applet protocol](https://github.com/Netko-Labs/dashiOS/blob/fix/g14-desktop/docs/applets.md)
 for file dialogs, laptop settings and automatic switching. Controls follow
 what the running shell, firmware and drivers report.
@@ -53,7 +53,9 @@ the game, cooling and firmware.
   native JSON files. The library holds up to 32 profiles. If a collection
   is too large for a single export, export profiles individually.
 - **Import…** shows the laptop model, settings and included curves.
-  Review the entries, then confirm to add copies. Duplicates get a number.
+  For supported power plans, the preview shows the sustained, short and peak
+  CPU limits on AC, on battery and when a game starts. Review the entries,
+  then confirm to add copies. Duplicates get a number.
   Use **Restore library…** to recover the library from before the import.
   Hardware changes only when you apply a profile.
 - Native files use `dev.netko.asus.profile` or `dev.netko.asus.profiles`,

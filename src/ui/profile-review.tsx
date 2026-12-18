@@ -4,9 +4,11 @@ import { View } from "@mirinjs/metal";
 import { useState } from "react";
 import { hex } from "../aura.ts";
 import { modeLabel } from "../modes.ts";
+import { powerPreview } from "../power-preview.ts";
 import { COLUMNS, type Profile, type Review, slot } from "../profiles.ts";
 import { type Column, MODES, RECIPE_KNOBS } from "../recipes.ts";
 import { Card, CardNote } from "./cards.tsx";
+import { useLive } from "./controls.tsx";
 
 export const actions = { flexDirection: "row", gap: SPACE.s, alignItems: "center" } as const;
 const words = (value: unknown) => (value === true ? "on" : value === false ? "off" : String(value).replaceAll("_", " "));
@@ -54,9 +56,17 @@ export function summary(profile: Profile): string[] {
 }
 
 export function Preview({ profile }: { profile: Profile }) {
+  const {
+    state: { machine, power },
+  } = useLive();
+  const watts = machine ? powerPreview(profile, { machine, power }) : [];
   return (
     <>
       {summary(profile).map((line) => (
+        <CardNote key={line}>{line}</CardNote>
+      ))}
+      {watts.length > 0 && <CardNote>CPU limits in watts (sustained / short burst / peak)</CardNote>}
+      {watts.map((line) => (
         <CardNote key={line}>{line}</CardNote>
       ))}
     </>

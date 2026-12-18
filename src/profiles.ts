@@ -52,7 +52,7 @@ export function object(value: unknown, label: string, keys?: readonly string[]):
 }
 
 export function profileName(value: unknown): string {
-  if (typeof value !== "string" || !value.trim() || value.trim().length > 40 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value))
+  if (typeof value !== "string" || !value.trim() || value.trim().length > 40 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value))
     throw new Error("Use a profile name of 1 to 40 characters.");
   return value.trim();
 }
@@ -163,6 +163,11 @@ function checkedPlan(fields: Record<string, unknown>, target: Target): { choice:
   return { choice, plan };
 }
 
+export function profileRecipes(target: Pick<Target, "machine" | "power">, plan: PowerPlan | undefined): Recipes | null {
+  const set = plan?.recipeSet === undefined ? target.power?.plan?.recipeSet : plan.recipeSet;
+  return set ? (target.machine.recipeSets[set] ?? null) : target.machine.recipes;
+}
+
 export function parseProfile(raw: unknown, target: Target): Profile {
   const fields = object(raw, "profile", ["format", "version", "name", "model", "choice", "plan", "devices", "edits", "fans", "slash", "aura"]);
   if (fields.format !== FORMAT || fields.version !== 1) throw new Error("This is not an ASUS Control profile version 1.");
@@ -170,8 +175,7 @@ export function parseProfile(raw: unknown, target: Target): Profile {
   const model = machine.model ?? machine.product;
   if (!model || fields.model !== model) throw new Error(`This profile was made for another model. Choose one for ${model ?? "this laptop"}.`);
   const { choice, plan } = checkedPlan(fields, target);
-  const set = plan?.recipeSet === undefined ? target.power?.plan?.recipeSet : plan.recipeSet;
-  const defaults = set ? (machine.recipeSets[set] ?? null) : machine.recipes;
+  const defaults = profileRecipes(target, plan);
   const devices = checkedKnobs(fields.devices, machine, DEVICE_KEYS);
   if (fields.aura !== undefined && !machine.lighting.aura) throw new Error("Keyboard effects are unavailable on this machine.");
   if (plan?.chargeLimit !== undefined && devices["charge-limit"] !== undefined) throw new Error("Set the charge limit only once.");

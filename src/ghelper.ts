@@ -5,7 +5,7 @@
 import type { PowerMode } from "@dashi/applet";
 import type { Point, Recipe } from "./hardware.ts";
 import { chosenMode } from "./modes.ts";
-import { checkedCurve, FORMAT, type Profile, parseProfile, profileName, type Review, slot, type Target } from "./profiles.ts";
+import { checkedCurve, FORMAT, type Profile, parseProfile, profileName, profileRecipes, type Review, slot, type Target } from "./profiles.ts";
 import { type Column, effective } from "./recipes.ts";
 
 const modes: PowerMode[] = ["balanced", "performance", "low-power"];
@@ -189,9 +189,8 @@ function encodeMode(output: Fields, id: number, recipe: Recipe, fans: Record<str
  * sources. Never silently collapse both columns or emit executable settings. */
 export function toGhelper(value: Profile, target: Target, source: Column): string {
   const profile = parseProfile(value, target);
-  const { machine, power } = target;
-  const set = profile.plan?.recipeSet === undefined ? power?.plan?.recipeSet : profile.plan.recipeSet;
-  const defaults = set ? (machine.recipeSets[set] ?? null) : machine.recipes;
+  const { machine } = target;
+  const defaults = profileRecipes(target, profile.plan);
   const selected = profile.choice !== "automatic" ? profile.choice : source === "plugged" ? profile.plan?.automaticPlugged : profile.plan?.automaticBattery;
   const output: Fields = { model: profile.model };
   if (selected) {
