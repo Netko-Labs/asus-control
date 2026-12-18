@@ -40,6 +40,7 @@ export function SliderValue({
 }) {
   const colors = useColors();
   const [shown, setShown] = useState(value);
+  const within = (next: number) => Math.min(max, Math.max(min, min + Math.round((next - min) / step) * step));
   useEffect(() => setShown(value), [value]);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.gap }}>
@@ -48,9 +49,9 @@ export function SliderValue({
         value={shown}
         range={{ min, max, step }}
         width={width}
-        onChange={(next) => setShown(Math.round(next / step) * step)}
+        onChange={(next) => setShown(within(next))}
         onCommit={(next) => {
-          const settled = Math.round(next / step) * step;
+          const settled = within(next);
           setShown(settled);
           // Always written: the prop may lag a write still on its way, and the same value again is harmless.
           onCommit(settled);

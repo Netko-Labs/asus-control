@@ -7,7 +7,7 @@ import { curveLayers, fromPlot, isValidCurve, movePoint, nearest, toPlot } from 
 import { Hardware, parseDescribe, variantArgs } from "../src/hardware.ts";
 import { edit, effective, pluggedIn, readEdits, restoreDefaults, writeEdits } from "../src/recipes.ts";
 import { formatWhole, History, liveLine, readSensors, sparkline } from "../src/sensors.ts";
-import { parseSlash, SEGMENTS, Slash, SLASH_MODES, slashFrame } from "../src/slash.ts";
+import { parseSlash, SEGMENTS, SLASH_MODES, Slash, slashFrame } from "../src/slash.ts";
 import { fakeBus, G14_DESCRIBE } from "./fake.ts";
 
 test("Describe parses, and what it doesn't say is left out", () => {
@@ -27,7 +27,17 @@ test("calls go to busctl as structured arguments", async () => {
   expect(variantArgs("charge-limit", 80)).toEqual(["u", "80"]);
   expect(() => variantArgs("smu", 1)).toThrow();
   await hardware.set("platform-profile", "performance");
-  expect(calls.at(-1)).toEqual(["call", "dev.dashi.Hardware1", "/dev/dashi/Hardware1", "dev.dashi.Hardware1", "Set", "sv", "platform-profile", "s", "performance"]);
+  expect(calls.at(-1)).toEqual([
+    "call",
+    "dev.dashi.Hardware1",
+    "/dev/dashi/Hardware1",
+    "dev.dashi.Hardware1",
+    "Set",
+    "sv",
+    "platform-profile",
+    "s",
+    "performance",
+  ]);
   await hardware.setMany({ "platform-profile": "low-power", "ppt-spl": 30 });
   expect(calls.at(-1)?.slice(4)).toEqual(["SetMany", "a{sv}", "2", "platform-profile", "s", "low-power", "ppt-spl", "u", "30"]);
   expect((await hardware.fanCurve("cpu")).length).toBe(8);
@@ -59,7 +69,12 @@ test("a dragged point stays between its neighbours: temperatures rising, duty no
   expect(movePoint(points, 2, 99, 999)[2]).toEqual([59, 80]);
   expect(movePoint(points, 0, 0, -5)[0]).toEqual([20, 0]);
   expect(isValidCurve(movePoint(points, 3, 55, 10))).toBe(true);
-  expect(isValidCurve([[40, 50], [30, 60]])).toBe(false);
+  expect(
+    isValidCurve([
+      [40, 50],
+      [30, 60],
+    ]),
+  ).toBe(false);
   const plot = { width: 560, height: 260, pad: 18 };
   const at = toPlot([60, 80], plot);
   const back = fromPlot(at.x, at.y, plot);
@@ -109,10 +124,14 @@ test("recipes: defaults with the edits over them, clamped, kept, and restored", 
   const machine = parseDescribe(JSON.stringify(G14_DESCRIBE));
   if (!machine) throw new Error("a machine");
   const edited = edit({}, "balanced", "plugged", "ppt-spl", 70, machine.recipes);
-  expect(effective("balanced", "plugged", machine.recipes, edited, machine.knobs)).toEqual({ "platform-profile": "balanced", epp: "balance_performance", "ppt-spl": 70 });
+  expect(effective("balanced", "plugged", machine.recipes, edited, machine.knobs)).toEqual({
+    "platform-profile": "balanced",
+    epp: "balance_performance",
+    "ppt-spl": 70,
+  });
   expect(effective("balanced", "plugged", machine.recipes, edit({}, "balanced", "plugged", "ppt-spl", 500, null), machine.knobs)["ppt-spl"]).toBe(80);
   // Back to the default value drops the edit.
-  expect(edit(edited, "balanced", "plugged", "ppt-spl", 55, machine.recipes).balanced?.plugged).toEqual({});
+  expect(edit(edited, "balanced", "plugged", "ppt-spl", 55, machine.recipes)).toEqual({});
   expect(restoreDefaults(edited, "balanced")).toEqual({});
   const path = join(mkdtempSync(join(tmpdir(), "recipes-")), "recipes.json");
   writeEdits(edited, path);

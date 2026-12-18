@@ -1,5 +1,5 @@
 /** The menu, window and Control Center share one hardware reader and one queue of writes. */
-import type { LaptopAsk, PowerMode, PowerPlan, PowerState } from "@dashi/applet";
+import type { LaptopAsk, PowerPlan, PowerState } from "@dashi/applet";
 import { type DashiPower, waitForPlan } from "./dashi.ts";
 import type { Hardware, KnobValue, Machine, Point, Recipes } from "./hardware.ts";
 
@@ -187,15 +187,6 @@ export class Live {
 
   setPlan(plan: PowerPlan, choice = this.state.power?.choice ?? "automatic"): void {
     if (!this.state.power?.plan || !this.dashi?.choosePowerMode(choice, plan)) this.reportFailure("Dashi could not change those defaults.");
-  }
-
-  async applyRecipe(mode: PowerMode): Promise<void> {
-    await this.serial(async () => {
-      const target = this.target();
-      const column = target.power?.column ?? (this.state.plugged ? "plugged" : "battery");
-      await this.tuner.change(target, { mode, column }, this.tuner.active, this.tuner.active.name);
-      this.publish();
-    });
   }
 
   saveEdits(edits: Recipes): void {

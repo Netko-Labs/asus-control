@@ -90,7 +90,9 @@ export function edit(edits: Recipes, mode: string, column: Column, knob: string,
   const columns = edits[mode] ?? { plugged: {}, battery: {} };
   const next: Recipe = { ...columns[column], [knob]: value };
   if (defaults?.[mode]?.[column]?.[knob] === value) delete next[knob];
-  return { ...edits, [mode]: { ...columns, [column]: next } };
+  const updated = { ...columns, [column]: next };
+  if (!Object.keys(updated.plugged).length && !Object.keys(updated.battery).length) return restoreDefaults(edits, mode);
+  return { ...edits, [mode]: updated };
 }
 
 export function restoreDefaults(edits: Recipes, mode: string): Recipes {

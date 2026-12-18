@@ -24,7 +24,7 @@ export function useProfiles() {
   const [file, setFile] = useState<PendingFile | null>(null);
   const [ask, confirm] = useState<Ask | null>(null);
   const model = state.machine?.model ?? state.machine?.product;
-  const ready = Boolean(model) && (!state.machine?.lighting.slash || state.slash !== null) && (!state.power?.plan || state.power.recipeRevision !== null);
+  const ready = Boolean(model) && (!state.power?.plan || state.power.recipeRevision !== null);
   const refresh = () => {
     const target = live.target();
     setRecords({ items: store.list(target), previous: store.previous(target), undo: store.hasImportBackup() });
@@ -34,7 +34,6 @@ export function useProfiles() {
     try {
       const target = live.target();
       setRecords({ items: store.list(target), previous: store.previous(target), undo: store.hasImportBackup() });
-      say("");
     } catch (error) {
       say(failure(error));
     }

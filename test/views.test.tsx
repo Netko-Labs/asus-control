@@ -12,6 +12,7 @@ import { LiveContext } from "../src/ui/controls.tsx";
 import { AsusPopover } from "../src/ui/popover.tsx";
 import { AsusWindow } from "../src/ui/window.tsx";
 import { fakeBus, G14_DESCRIBE } from "./fake.ts";
+import { desk, plan, rig } from "./profile-kit.ts";
 
 // The popover and the window on a stand-in for the Metal host, over a G14 as dashi-hardware describes it.
 
@@ -24,7 +25,12 @@ async function mount(element: (live: Live) => ReactElement, describe?: unknown) 
     { id: "cpu", label: "Processor", value: 54, unit: "°C" as const },
     { id: "fan1", label: "CPU fan", value: 2300, unit: "rpm" as const },
   ];
-  const live = new Live(new Hardware(bus), new Slash(bus), () => sensors, () => true);
+  const live = new Live(
+    new Hardware(bus),
+    new Slash(bus),
+    () => sensors,
+    () => true,
+  );
   await live.tick();
   const listeners: ((event: NativeEvent) => void)[] = [];
   const transport: NativeTransport = { send() {}, onEvent: (listener) => listeners.push(listener), onClose() {}, simulate() {}, close() {} };
@@ -49,7 +55,8 @@ test("the popover: the header and its live line, the graph, the mode, the three 
   expect(tree).toContain('"ASUS Control"');
   expect(tree).toContain("54° · 2,300 rpm");
   // An older Dashi doesn't tell applets its power mode: the three modes it can set.
-  for (const words of ["Quiet", "Balanced", "Turbo", "Keyboard light", "Lid lights", "Stop charging at 80%", "30 min ago", "Open ASUS Control…"]) expect(tree).toContain(words);
+  for (const words of ["Quiet", "Balanced", "Turbo", "Keyboard light", "Lid lights", "Stop charging at 80%", "30 min ago", "Open ASUS Control…"])
+    expect(tree).toContain(words);
   expect(tree).not.toContain('"Auto"');
   expect(root.nodeId("temperature-line")).toBeDefined();
   expect(root.nodeId("keyboard")).toBeDefined();
@@ -63,13 +70,23 @@ test("the popover: the header and its live line, the graph, the mode, the three 
   root.unmount();
 });
 
-test("the window: four tabs in the title bar, each draws, and the links go where they say", async () => {
+test("the window: five tabs in the title bar, each draws, and the links go where they say", async () => {
   const { root, press, calls } = await mount(() => <AsusWindow />);
   expect(root.nodeId("window-sidebar")).toBeUndefined();
   expect(root.nodeId("tabs")).toBeDefined();
   expect(root.nodeId("body:overview")).toBeDefined();
   for (const box of ["box:now", "box:power", "box:fans", "box:lighting"]) expect(root.nodeId(box)).toBeDefined();
-  for (const words of ["Now", "Power mode", "Fans", "Lighting and battery", "Everyday", "Fans slow, runs cool", "Drag a point · 30° to 100°", "Stop charging at"]) expect(root.lastTree()).toContain(words);
+  for (const words of [
+    "Now",
+    "Power mode",
+    "Fans",
+    "Lighting and battery",
+    "Everyday",
+    "Fans slow, runs cool",
+    "Drag a point · 30° to 100°",
+    "Stop charging at",
+  ])
+    expect(root.lastTree()).toContain(words);
   expect(root.lastTree()).toContain("Balanced plugged in: 55 W.");
   expect(root.nodeId("sensors")).toBeDefined();
   // The Overview's curve has Restore and Apply of its own.
@@ -81,7 +98,14 @@ test("the window: four tabs in the title bar, each draws, and the links go where
   expect(setCalls(calls, "kbd-backlight")).toEqual(["3"]);
   await press("go:limits");
   expect(root.nodeId("body:advanced")).toBeDefined();
-  for (const words of ["Recipes", "Sustained power", "Try for 20 Seconds", "Charge limit", "Fn F5"]) expect(root.lastTree()).toContain(words);
+  for (const words of ["Recipes", "Sustained power", "Try for 20 Seconds"]) expect(root.lastTree()).toContain(words);
+  await press("co-mode:each");
+  expect(root.nodeId("co-core:11")).toBeDefined();
+  expect(calls.some((call) => call[4] === "SetCurveOptimizer")).toBe(false);
+  await press("advanced-section:battery");
+  expect(root.lastTree()).toContain("Charge limit");
+  await press("advanced-section:keys");
+  expect(root.lastTree()).toContain("Fn F5");
   await press("tabs:lighting");
   expect(root.nodeId("slash-preview")).toBeDefined();
   expect(root.nodeId("kbd-level")).toBeDefined();
@@ -106,9 +130,12 @@ test("an old pane's name opens the tab that holds it now", async () => {
 });
 
 test("an edited recipe follows the mode when it changes from anywhere", async () => {
-  const { live, calls } = await mount(() => <AsusWindow />);
+  const { live, calls, swap } = await rig();
   live.saveEdits({ "low-power": { plugged: { "ppt-spl": 25 }, battery: {} } });
-  await live.applyRecipe("low-power");
+  await live.tick();
+  expect(calls.some((call) => call[4] === "SetMany")).toBe(false);
+  swap("low-power", "plugged", 2);
+  await live.tick();
   expect(calls.some((call) => call[4] === "SetMany" && call.includes("25"))).toBe(true);
 });
 
@@ -136,7 +163,7 @@ test("the lid's switch goes to dashi-hardware", async () => {
 
 /** A Dashi that tells applets its power mode (protocol 4), plugged in, on Automatic: every ask recorded, then answered as Dashi's store would. */
 function fakeDashi(): DashiPower & { asked: PowerChoice[] } {
-  const LABEL = { "low-power": "Low Power", balanced: "Balanced", performance: "High Performance" } as const;
+  const Label = { "low-power": "Low Power", balanced: "Balanced", performance: "High Performance" } as const;
   let state: PowerState | null = {
     choice: "automatic",
     available: ["low-power", "balanced", "performance"],
@@ -164,7 +191,7 @@ function fakeDashi(): DashiPower & { asked: PowerChoice[] } {
         choice,
         mode,
         automatic: choice === "automatic",
-        why: choice === "automatic" ? "Automatic chose High Performance: plugged in" : `${LABEL[mode]}, chosen by you`,
+        why: choice === "automatic" ? "Automatic chose High Performance: plugged in" : `${Label[mode]}, chosen by you`,
       };
       for (const listener of listeners) listener(state);
       return true;
@@ -234,4 +261,62 @@ test("the window's mode tiles: four with Auto on such a Dashi, and what Automati
   expect(older.root.lastTree()).not.toContain("Automatic chose");
   expect(older.root.nodeId("tile:automatic")).toBeUndefined();
   older.root.unmount();
+});
+
+test("advanced routes graphics safely, confirms MUX changes, and keeps charge scheduling in Dashi", async () => {
+  const desc = desk();
+  const { live, root, calls, press } = await mount(() => <AsusWindow start="graphics" />, { ...desc, knobs: { ...desc.knobs, "boot-sound": { value: true } } });
+  const requests: unknown[] = [];
+  const power: PowerState = {
+    choice: "automatic",
+    mode: "balanced",
+    available: ["balanced", "performance", "low-power"],
+    automatic: true,
+    failed: false,
+    why: "AC",
+    plan,
+    graphics: { choice: "automatic", current: "hybrid", display: true, switchable: true, status: "awake", inUse: false },
+    panel: { current: 120000, fast: 120000, battery: 60000, automatic: true },
+  };
+  const stop = live.followPower({
+    powerMode: power,
+    onPowerMode: () => () => {},
+    choosePowerMode: (choice, partial) => {
+      requests.push({ choice, partial });
+      return true;
+    },
+    requestLaptop: (ask) => {
+      requests.push(ask);
+      return true;
+    },
+  });
+  try {
+    await settle();
+    expect(root.nodeId("graphics-mode:integrated")).toBeUndefined();
+    await press("graphics-mode:hybrid");
+    await press("panel-rate:battery");
+    await press("mux-request");
+    await press("mux-cancel");
+    expect(setCalls(calls, "gpu-mux")).toEqual([]);
+    await press("mux-request");
+    await press("mux-apply");
+    expect(setCalls(calls, "gpu-mux")).toEqual(["0"]);
+    await press("advanced-section:battery");
+    await press("full-once");
+    await press("scheduled-charge");
+    await press("advanced-section:keys");
+    await press("open-keyboard");
+    await press("boot-sound");
+    expect(setCalls(calls, "boot-sound")).toEqual(["false"]);
+    expect(requests).toEqual([
+      { type: "laptop", graphics: "hybrid" },
+      { type: "laptop", refresh: "battery" },
+      { choice: "automatic", partial: { chargeLimit: 80, fullChargeOnce: true } },
+      { choice: "automatic", partial: { fullBy: null } },
+      { type: "laptop", pane: "keyboard" },
+    ]);
+  } finally {
+    stop();
+    root.unmount();
+  }
 });

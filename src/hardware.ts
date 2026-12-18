@@ -62,6 +62,7 @@ export const KNOB_TYPES: Readonly<Record<string, "s" | "u" | "b">> = {
   "charge-limit": "u",
   "kbd-backlight": "u",
   "panel-overdrive": "b",
+  "boot-sound": "b",
   boost: "b",
   "cpu-max-freq": "u",
   "ppt-spl": "u",
