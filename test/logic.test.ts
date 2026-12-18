@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { busError, parseAnswer } from "../src/bus.ts";
+import { busError, busctlCommand, parseAnswer } from "../src/bus.ts";
 import { curveLayers, fromPlot, isValidCurve, movePoint, nearest, toPlot } from "../src/curve.ts";
 import { Hardware, parseDescribe, variantArgs } from "../src/hardware.ts";
 import { edit, effective, pluggedIn, readEdits, restoreDefaults, writeEdits } from "../src/recipes.ts";
@@ -51,6 +51,18 @@ test("calls go to busctl as structured arguments", async () => {
   expect((await hardware.curveOptimizer())?.range).toEqual([-40, 0]);
   expect(parseAnswer('{"type":"s","data":["x"]}')).toEqual(["x"]);
   expect(busError("Call failed: Access denied (org.freedesktop.PolicyKit1.Error.NotAuthorized)").message).toBe("Not allowed.");
+});
+
+test("busctl treats both kinds of negative CPU offsets as values", async () => {
+  const { bus, calls } = fakeBus();
+  const hardware = new Hardware(bus);
+  for (const [all, cores] of [[-1, []], [0, [0, -3]]] as const) {
+    await hardware.setCurveOptimizer(all, cores, 20);
+    const args = calls.at(-1) ?? [];
+    expect(args.slice(4)).toEqual(["SetCurveOptimizer", "iaiu", String(all), String(cores.length), ...cores.map(String), "20"]);
+    expect(busctlCommand(args, {})).toEqual(["busctl", "--system", "--json=short", "--", ...args]);
+    expect(busctlCommand(args, { DASHI_HARDWARE_BUS: "session" })).toEqual(["busctl", "--user", "--json=short", "--", ...args]);
+  }
 });
 
 test("a dragged point stays between its neighbours: temperatures rising, duty not falling", () => {

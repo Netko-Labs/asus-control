@@ -12,6 +12,7 @@ export const KEEP_SECONDS = 20;
 
 const REASONS: Readonly<Record<string, string>> = {
   lockdown: "Kernel lockdown protects this machine. CPU voltage adjustments are unavailable.",
+  "pci-access": "Dashi can’t access the processor’s tuning interface. Check for a hardware service update.",
   "unsupported-cpu": "This processor can't be undervolted this way.",
   rejected: "The processor didn't take a test value, so undervolting is off.",
   "not-in-database": "Dashi doesn't know this model's safe range yet.",

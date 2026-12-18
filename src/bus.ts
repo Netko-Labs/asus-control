@@ -29,9 +29,13 @@ export function busFlag(name: string, env: Record<string, string | undefined> = 
   return name === "dev.dashi.Hardware1" && env.DASHI_HARDWARE_BUS === "session" ? "--user" : "--system";
 }
 
+/** End option parsing before the verb. Negative offsets are signed D-Bus arguments. */
+export function busctlCommand(args: readonly string[], env = process.env): string[] {
+  return ["busctl", busFlag(args[1] ?? "", env), "--json=short", "--", ...args];
+}
+
 export const runBusctl: BusctlRunner = async (args) => {
-  // args[1] is the destination for call, get-property and set-property.
-  const child = Bun.spawn(["busctl", busFlag(args[1] ?? ""), "--json=short", ...args], { stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawn(busctlCommand(args), { stdout: "pipe", stderr: "pipe" });
   const [code, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
   return { code, stdout, stderr };
 };

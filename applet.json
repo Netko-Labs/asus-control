@@ -1,7 +1,7 @@
 {
   "id": "dev.netko.asus",
   "name": "ASUS Control",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "dashi": ">=0.10",
   "entry": "src/main.tsx",
   "summary": "Profiles, power, fans and lights for ROG and TUF laptops.",
