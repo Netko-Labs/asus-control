@@ -6,7 +6,7 @@ import type { PowerMode } from "@dashi/applet";
 import type { Point, Recipe } from "./hardware.ts";
 import { chosenMode } from "./modes.ts";
 import { checkedCurve, FORMAT, type Profile, parseProfile, profileName, type Review, slot, type Target } from "./profiles.ts";
-import type { Column } from "./recipes.ts";
+import { type Column, effective } from "./recipes.ts";
 
 const modes: PowerMode[] = ["balanced", "performance", "low-power"];
 const sourceKey = /^(?:mode_base|auto_boost|auto_apply_power|limit_total|gpu_power|gpu_boost|gpu_temp|fan_profile_cpu|fan_profile_gpu|auto_apply)_(\d{1,2})$/;
@@ -17,7 +17,8 @@ const GPU = [
 ] as const;
 
 function integer(fields: Record<string, unknown>, key: string): number | undefined {
-  const raw = fields[key];
+  const value = fields[key];
+  const raw = typeof value === "string" && /^(?:-1|[0-9]{1,7})$/.test(value) ? Number(value) : value;
   if (raw === undefined || raw === -1) return;
   if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < 0) throw new Error(`Invalid G-Helper field “${key}”.`);
   return raw;
@@ -80,7 +81,13 @@ export function fromGhelper(fields: Record<string, unknown>, target: Target, sou
     const match = sourceKey.exec(key);
     if (match) ids.add(Number(match[1]));
   }
-  if (ids.size === 0 && fields.performance_mode === undefined && fields.charge_limit === undefined)
+  if (
+    ids.size === 0 &&
+    fields.performance_mode === undefined &&
+    fields.charge_limit === undefined &&
+    fields.performance_0 === undefined &&
+    fields.performance_1 === undefined
+  )
     throw new Error("Choose an ASUS Control profile or G-Helper config.json.");
   if (ids.size > 24 || sources.length === 0) throw new Error("Choose up to 24 modes and at least one power source.");
   const { machine, power } = target;
@@ -108,6 +115,19 @@ export function fromGhelper(fields: Record<string, unknown>, target: Target, sou
   for (const [id, mode] of modes.entries()) {
     if (addMode(item, fields, id, mode, sources)) imported = true;
   }
+  if (power?.plan) {
+    for (const source of sources) {
+      const id = integer(fields, source === "plugged" ? "performance_1" : "performance_0");
+      if (id === undefined) continue;
+      const base = id < 3 ? id : integer(fields, `mode_base_${id}`);
+      const mode = base === undefined ? undefined : modes[base];
+      if (!mode) continue;
+      item.plan = { ...item.plan, [source === "plugged" ? "automaticPlugged" : "automaticBattery"]: mode };
+      item.choice = "automatic";
+      if (id >= 3) addMode(item, fields, id, mode, [source]);
+      imported = true;
+    }
+  }
   const profiles: Profile[] = [];
   if (imported) profiles.push(parseProfile(item, target));
   for (const id of ids) {
@@ -124,8 +144,66 @@ export function fromGhelper(fields: Record<string, unknown>, target: Target, sou
     profiles,
     notes: [
       "G-Helper uses one set of values per mode. Choose which power sources should receive it.",
-      "Only active limits, fan curves, CPU boost, GPU power and temperature, mode and charge limit carry over. Windows boost levels become on or off.",
+      "Active limits, fan curves, CPU boost, GPU power and temperature, cable modes and charge limit carry over. Windows boost levels become on or off.",
       "Voltage, clock offsets, GPU switching, key bindings, actions and other Windows options stay out.",
     ],
   };
+}
+
+/** G-Helper stores an eight-byte temperature table followed by eight
+ * percentages. Quantisation is limited to the exported copy. */
+export function windowsCurve(points: Point[]): string {
+  const safe = checkedCurve(points);
+  return [...safe.map(([t]) => t), ...safe.map(([, pwm]) => Math.round((pwm * 100) / 255))].map((n) => n.toString(16).toUpperCase().padStart(2, "0")).join("-");
+}
+
+type Fields = Record<string, string | number>;
+function encodeMode(output: Fields, id: number, recipe: Recipe, fans: Record<string, Point[]>) {
+  const put = (key: string, value: number | string) => {
+    output[`${key}_${id}`] = value;
+  };
+  const limit = recipe["ppt-spl"];
+  if (typeof limit === "number") {
+    const slow = recipe["ppt-sppt"];
+    const fast = recipe["ppt-fppt"];
+    put("limit_total", limit);
+    put("limit_slow", typeof slow === "number" ? slow : limit);
+    put("limit_fast", typeof fast === "number" ? fast : typeof slow === "number" ? slow : limit);
+    put("auto_apply_power", 1);
+  }
+  if (typeof recipe.boost === "boolean") put("auto_boost", recipe.boost ? 1 : 0);
+  for (const [field, key] of GPU) {
+    const value = recipe[key];
+    if (typeof value === "number") put(field, value);
+  }
+  for (const fan of ["cpu", "gpu"]) {
+    const points = fans[fan];
+    if (points) {
+      put(`fan_profile_${fan}`, windowsCurve(points));
+      put("auto_apply", 1);
+    }
+  }
+}
+
+/** One source, three mode records. G-Helper shares values between power
+ * sources. Never silently collapse both columns or emit executable settings. */
+export function toGhelper(value: Profile, target: Target, source: Column): string {
+  const profile = parseProfile(value, target);
+  const { machine, power } = target;
+  const set = profile.plan?.recipeSet === undefined ? power?.plan?.recipeSet : profile.plan.recipeSet;
+  const defaults = set ? (machine.recipeSets[set] ?? null) : machine.recipes;
+  const selected = profile.choice !== "automatic" ? profile.choice : source === "plugged" ? profile.plan?.automaticPlugged : profile.plan?.automaticBattery;
+  const output: Fields = { model: profile.model };
+  if (selected) {
+    output.performance_mode = modes.indexOf(selected);
+    if (profile.choice === "automatic") output[source === "plugged" ? "performance_1" : "performance_0"] = output.performance_mode;
+  }
+  const charge = profile.plan?.chargeLimit ?? profile.devices["charge-limit"];
+  if (typeof charge === "number") output.charge_limit = charge;
+  for (const [id, mode] of modes.entries()) {
+    const recipe = effective(mode, source, defaults, profile.edits, machine.knobs);
+    encodeMode(output, id, recipe, profile.fans[slot(mode, source)] ?? {});
+  }
+  if (Object.keys(output).length === 1) throw new Error("There are no compatible settings for this source.");
+  return JSON.stringify(output);
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toGhelper } from "../ghelper.ts";
 import { portable, review, suggestedFile } from "../library.ts";
 import type { Live } from "../live.ts";
 import { type Profile, profileName } from "../profiles.ts";
@@ -167,5 +168,13 @@ function fileActions({ live, store, pick, records, item, name, file, run, setFil
       const filename = suggestedFile(Array.isArray(value) ? "ASUS Control profiles" : value.name);
       return (await live.files?.save(filename, portable(value))) ? "Exported a JSON copy." : "";
     });
-  return { open, revise, add, send };
+  const windows = (source: Column) =>
+    void run(async () => {
+      const profile = item ?? live.capture(name.trim() || "Current settings");
+      const label = source === "plugged" ? "AC" : "Battery";
+      const text = toGhelper(profile, live.target(), source);
+      const saved = await live.files?.save(suggestedFile(`G-Helper ${label} ${profile.name}`), text);
+      return saved ? `Exported the ${label} settings for G-Helper.` : "";
+    });
+  return { open, revise, add, send, windows };
 }

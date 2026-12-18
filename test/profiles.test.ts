@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fanCurve } from "../src/controls.ts";
+import { ghelperCurve, toGhelper, windowsCurve } from "../src/ghelper.ts";
 import { Library, portable, review, suggestedFile } from "../src/library.ts";
 import { checkedCurve, parseProfile } from "../src/profiles.ts";
 import { rig } from "./profile-kit.ts";
@@ -134,4 +135,69 @@ test("library naming, backup, restart, rename, removal and a non-destructive res
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+test("G-Helper exports one resolved column with percentages and no commands, curves for other power sources or GPU switching", async () => {
+  const { live, writes } = await rig();
+  const cpu = fanCurve("Quiet");
+  const profile = {
+    ...live.capture("AC"),
+    fans: { "balanced/plugged": { cpu } },
+    edits: { balanced: { plugged: { boost: true, "ppt-spl": 32 }, battery: { boost: false } } },
+  };
+  const ac = toGhelper(profile, live.target(), "plugged");
+  const battery = toGhelper(profile, live.target(), "battery");
+  expect(JSON.parse(ac)).toMatchObject({
+    auto_apply_power_0: 1,
+    limit_total_0: 32,
+    limit_slow_0: 40,
+    limit_fast_0: 50,
+    auto_apply_0: 1,
+    auto_boost_0: 1,
+    performance_1: 0,
+    charge_limit: 80,
+  });
+  expect(JSON.parse(battery)).toMatchObject({ limit_total_0: 25, auto_boost_0: 0, performance_0: 2 });
+  expect(battery).not.toContain("fan_profile");
+  expect(ac).not.toContain("performance_0");
+  expect(ac).not.toMatch(/gpu_mode|cpu_uv|gpu_core|script|program|charge_full|kbd-backlight/);
+  const windows = windowsCurve(cpu);
+  expect(windows.split("-")).toHaveLength(16);
+  const roundtrip = ghelperCurve(windows);
+  for (const [i, [temperature, pwm]] of cpu.entries()) {
+    expect(roundtrip[i]?.[0]).toBe(temperature);
+    expect(Math.abs((roundtrip[i]?.[1] ?? -9) - pwm)).toBeLessThanOrEqual(1);
+  }
+  const again = review(ac, live.target()).profiles[0];
+  expect(again?.choice).toBe("automatic");
+  expect(again?.plan).toMatchObject({ automaticPlugged: "balanced", chargeLimit: 80 });
+  expect(again?.edits.balanced?.plugged["ppt-spl"]).toBe(32);
+  expect(again?.fans["balanced/plugged"]?.cpu).toEqual(roundtrip);
+  expect(writes).toEqual([]);
+});
+
+test("G-Helper cable choices keep the matching custom variant and validate numeric strings like AppConfig", async () => {
+  const { live } = await rig();
+  const input = JSON.stringify({
+    performance_0: "2",
+    performance_1: "3",
+    mode_base_3: "0",
+    auto_boost_3: "0",
+    mode_name_3: "Day",
+    auto_boost_0: 1,
+    auto_apply_power_3: "1",
+    limit_total_3: "32",
+    limit_slow_3: 40,
+    limit_fast_3: 50,
+  });
+  const { profiles } = review(input, live.target(), ["plugged", "battery"]);
+  expect(profiles[0]?.plan).toMatchObject({ automaticPlugged: "balanced", automaticBattery: "low-power" });
+  expect(profiles[0]?.edits.balanced?.plugged.boost).toBe(false);
+  expect(profiles[0]?.edits.balanced?.battery.boost).toBe(true);
+  expect(profiles[1]?.name).toBe("Day");
+  expect(profiles[1]?.choice).toBe("balanced");
+  const ac = review(input, live.target()).profiles[0];
+  expect(ac?.plan?.automaticBattery).toBeUndefined();
+  expect(ac?.edits.balanced?.battery).toEqual({});
+  expect(() => review('{"performance_mode":"2 + 2"}', live.target())).toThrow();
 });

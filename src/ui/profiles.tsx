@@ -1,5 +1,6 @@
 import { Button, Note, PopUpButton, TextField } from "@dashi/ui";
 import { View } from "@mirinjs/metal";
+import { useState } from "react";
 import { AutomaticCard } from "./automatic.tsx";
 import { Card, CardNote } from "./cards.tsx";
 import { useLive } from "./controls.tsx";
@@ -34,6 +35,32 @@ function Confirm({ ui }: { ui: ProfilesUI }) {
   );
 }
 
+function GhelperExport({ ui }: { ui: ProfilesUI }) {
+  const [show, setShow] = useState(false);
+  if (!show)
+    return (
+      <View style={actions}>
+        <Button label="Export for G-Helper…" testID="export-windows" disabled={ui.busy} onPress={() => setShow(true)} />
+      </View>
+    );
+  const save = (source: "plugged" | "battery") => {
+    setShow(false);
+    ui.windows(source);
+  };
+  return (
+    <>
+      <CardNote>
+        G-Helper shares limits and fans across power sources. Choose one column. The copy contains compatible power, boost, fan and charge settings. Review them
+        before merging into config.json. Use a native export for a complete backup.
+      </CardNote>
+      <View style={actions}>
+        <Button label="Export plugged in…" testID="windows-ac" disabled={ui.busy} onPress={() => save("plugged")} />
+        <Button label="Export battery…" testID="windows-battery" disabled={ui.busy} onPress={() => save("battery")} />
+        <Button label="Cancel" testID="windows-cancel" onPress={() => setShow(false)} />
+      </View>
+    </>
+  );
+}
 function Saved({ ui }: { ui: ProfilesUI }) {
   const { item, records, busy, name, confirm } = ui;
   return (
@@ -80,6 +107,7 @@ function Saved({ ui }: { ui: ProfilesUI }) {
       ) : (
         <CardNote>Update Dashi to open and save profile files.</CardNote>
       )}
+      {ui.files && <GhelperExport ui={ui} />}
     </>
   );
 }
