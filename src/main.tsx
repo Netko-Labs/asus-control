@@ -13,8 +13,9 @@ import { appearance, defineApplet, metalHost } from "@dashi/applet";
 import { setAppearanceSource } from "@dashi/ui";
 import { type NativeHostTransport, render, spawnNativeHost } from "@mirinjs/metal";
 import { SystemBus } from "./bus.ts";
-import { Hardware } from "./hardware.ts";
 import { connectControls } from "./controls.ts";
+import { Hardware } from "./hardware.ts";
+import { Library } from "./library.ts";
 import { Live } from "./live.ts";
 import { automaticReachable, chosenMode, type ModeChoice, modeLabel, modeOptions } from "./modes.ts";
 import { Slash } from "./slash.ts";
@@ -30,7 +31,7 @@ const source = appearance();
 setAppearanceSource({ subscribe: source.subscribe, isDark: source.isDark });
 
 const bus = new SystemBus();
-const live = new Live(new Hardware(bus), new Slash(bus));
+const live = new Live(new Hardware(bus), new Slash(bus), undefined, undefined, Library.installed());
 
 let window: NativeHostTransport | null = null;
 
@@ -43,7 +44,13 @@ function quickRows(): number {
 
 function openWindow(): void {
   if (window) return;
-  const host = spawnNativeHost(metalHost(), { title: "ASUS Control", appId: APP_ID, width: WINDOW_SIZE.width, height: WINDOW_SIZE.height, titleBar: "unified" });
+  const host = spawnNativeHost(metalHost(), {
+    title: "ASUS Control",
+    appId: APP_ID,
+    width: WINDOW_SIZE.width,
+    height: WINDOW_SIZE.height,
+    titleBar: "unified",
+  });
   const root = render(
     <LiveContext.Provider value={live}>
       <AsusWindow />
@@ -109,9 +116,9 @@ const applet = defineApplet<ItemState>({
     ),
   },
   start: (handle) => {
-    live.start();
     // Dashi's power mode, when this Dashi tells applets (feature-detected: null on an older one).
     const stopPower = live.followPower(handle.client);
+    live.start();
     const follow = (): void => {
       const state = live.getSnapshot();
       const cpu = state.readings.find((reading) => reading.id === "cpu")?.value ?? null;

@@ -19,6 +19,7 @@ export interface Knob {
   min?: number;
   max?: number;
   unit?: string;
+  pendingReboot?: boolean;
 }
 
 export interface Fan {
@@ -39,6 +40,7 @@ export interface Machine {
   lighting: { keyboardLevels: number | null; slash: boolean; aura: boolean };
   hotkeys: Record<string, string>;
   recipes: Recipes | null;
+  recipeSets: Record<string, Recipes>;
 }
 
 export type Point = [temperature: number, pwm: number];
@@ -76,7 +78,9 @@ const isKnobValue = (value: unknown): value is KnobValue => typeof value === "st
 
 function parseRecipe(value: unknown): Recipe {
   if (!isRecord(value)) return {};
-  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, KnobValue] => isKnobValue(entry[1]) && entry[0] in KNOB_TYPES));
+  return Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, KnobValue] => isKnobValue(entry[1]) && Object.hasOwn(KNOB_TYPES, entry[0])),
+  );
 }
 
 /** Describe()'s JSON → the machine; anything unexpected is left out, never guessed. */
@@ -97,6 +101,7 @@ export function parseDescribe(text: string): Machine | null {
         ...(Array.isArray(knob.choices) ? { choices: knob.choices.filter((each): each is string => typeof each === "string") } : {}),
         ...(typeof knob.min === "number" ? { min: knob.min } : {}),
         ...(typeof knob.max === "number" ? { max: knob.max } : {}),
+        ...(typeof knob.pendingReboot === "boolean" ? { pendingReboot: knob.pendingReboot } : {}),
         ...(typeof knob.unit === "string" ? { unit: knob.unit } : {}),
       };
     }
@@ -104,27 +109,47 @@ export function parseDescribe(text: string): Machine | null {
   const fans: Fan[] = Array.isArray(value.fans)
     ? value.fans.filter(isRecord).flatMap((fan) =>
         typeof fan.id === "string"
-          ? [{ id: fan.id, label: typeof fan.label === "string" ? fan.label : fan.id, rpm: typeof fan.rpm === "number" ? fan.rpm : null, curve: fan.curve === true }]
+          ? [
+              {
+                id: fan.id,
+                label: typeof fan.label === "string" ? fan.label : fan.id,
+                rpm: typeof fan.rpm === "number" ? fan.rpm : null,
+                curve: fan.curve === true,
+              },
+            ]
           : [],
       )
     : [];
   const lighting = isRecord(value.lighting) ? value.lighting : {};
   const keyboard = isRecord(lighting.keyboard) ? lighting.keyboard : null;
-  const recipes: Recipes | null = isRecord(value.recipes)
-    ? Object.fromEntries(
-        Object.entries(value.recipes)
-          .filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1]))
-          .map(([mode, columns]) => [mode, { plugged: parseRecipe(columns.plugged), battery: parseRecipe(columns.battery) }]),
-      )
-    : null;
+  const recipes = (source: unknown): Recipes | null =>
+    isRecord(source)
+      ? Object.fromEntries(
+          Object.entries(source)
+            .filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1]))
+            .map(([mode, columns]) => [mode, { plugged: parseRecipe(columns.plugged), battery: parseRecipe(columns.battery) }]),
+        )
+      : null;
   return {
     model: typeof value.model === "string" ? value.model : null,
     product: typeof value.product === "string" ? value.product : null,
     knobs,
     fans,
     lighting: { keyboardLevels: typeof keyboard?.levels === "number" ? keyboard.levels : null, slash: lighting.slash === true, aura: lighting.aura === true },
-    hotkeys: isRecord(value.hotkeys) ? Object.fromEntries(Object.entries(value.hotkeys).filter((entry): entry is [string, string] => typeof entry[1] === "string")) : {},
-    recipes,
+    hotkeys: isRecord(value.hotkeys)
+      ? Object.fromEntries(Object.entries(value.hotkeys).filter((entry): entry is [string, string] => typeof entry[1] === "string"))
+      : {},
+    recipes: recipes(value.recipes),
+    recipeSets: isRecord(value.recipeSets)
+      ? Object.fromEntries(
+          Object.entries(value.recipeSets).flatMap(([name, set]) => {
+            const parsed = recipes(set);
+            return parsed && /^[a-z][a-z0-9-]{0,31}$/.test(name) && ["low-power", "balanced", "performance"].every((mode) => Object.hasOwn(parsed, mode))
+              ? [[name, parsed]]
+              : [];
+          }),
+        )
+      : {},
   };
 }
 
@@ -132,7 +157,8 @@ export function parseCurveOptimizer(text: string): CurveOptimizer | null {
   try {
     const value: unknown = JSON.parse(text);
     if (!isRecord(value) || typeof value.available !== "boolean") return null;
-    const range = Array.isArray(value.range) && value.range.length === 2 && value.range.every((n) => typeof n === "number") ? (value.range as [number, number]) : [0, 0];
+    const range =
+      Array.isArray(value.range) && value.range.length === 2 && value.range.every((n) => typeof n === "number") ? (value.range as [number, number]) : [0, 0];
     return {
       available: value.available,
       reason: typeof value.reason === "string" ? value.reason : null,
@@ -176,7 +202,7 @@ export class Hardware {
 
   /** One recipe in one call (the service writes the profile first). */
   async setMany(recipe: Recipe): Promise<void> {
-    const entries = Object.entries(recipe).filter(([knob]) => knob in KNOB_TYPES);
+    const entries = Object.entries(recipe).filter(([knob]) => Object.hasOwn(KNOB_TYPES, knob));
     const args = entries.flatMap(([knob, value]) => [knob, ...variantArgs(knob, value)]);
     await this.bus.call(NAME, PATH, NAME, "SetMany", "a{sv}", [entries.length, ...args]);
   }

@@ -11,7 +11,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Knob, KnobValue, Recipe, Recipes } from "./hardware.ts";
+import type { PowerState } from "@dashi/applet";
+import type { Knob, KnobValue, Machine, Recipe, Recipes } from "./hardware.ts";
 
 export const MODES = [
   { id: "low-power", label: "Quiet" },
@@ -26,6 +27,7 @@ export const RECIPE_KNOBS: ReadonlyArray<{ knob: string; label: string; unit?: s
   { knob: "ppt-spl", label: "Sustained power", unit: "W" },
   { knob: "ppt-sppt", label: "Short bursts", unit: "W" },
   { knob: "ppt-fppt", label: "Peak", unit: "W" },
+  { knob: "cpu-max-freq", label: "CPU speed limit", unit: "kHz" },
   { knob: "nv-tgp", label: "Graphics power", unit: "W" },
   { knob: "nv-dynamic-boost", label: "Graphics boost", unit: "W" },
   { knob: "nv-temp-target", label: "Graphics temperature limit", unit: "°C" },
@@ -46,7 +48,11 @@ export function readEdits(path = recipesPath()): Recipes {
     for (const [mode, columns] of Object.entries(value as Record<string, unknown>)) {
       if (!MODES.some((each) => each.id === mode) || typeof columns !== "object" || columns === null) continue;
       const pick = (column: unknown): Recipe =>
-        typeof column === "object" && column !== null ? Object.fromEntries(Object.entries(column).filter((entry): entry is [string, KnobValue] => isKnobValue(entry[1]))) : {};
+        typeof column === "object" && column !== null
+          ? Object.fromEntries(
+              Object.entries(column).filter((entry): entry is [string, KnobValue] => RECIPE_KNOBS.some((x) => x.knob === entry[0]) && isKnobValue(entry[1])),
+            )
+          : {};
       const { plugged, battery } = columns as Record<string, unknown>;
       out[mode] = { plugged: pick(plugged), battery: pick(battery) };
     }
@@ -75,7 +81,7 @@ export function effective(mode: string, column: Column, defaults: Recipes | null
   return Object.fromEntries(
     Object.entries({ ...base, ...edited })
       .filter(([knob]) => knob in knobs)
-      .map(([knob, value]) => [knob, clampTo(knobs[knob], value)]),
+      .map(([knob, value]) => [knob, knob === "cpu-max-freq" && value === 0 ? 0 : clampTo(knobs[knob], value)]),
   );
 }
 
@@ -116,4 +122,10 @@ export function recipeLine(mode: string, column: Column, recipe: Recipe): string
     typeof recipe.boost === "boolean" ? `boost ${recipe.boost ? "on" : "off"}` : null,
   ].filter(Boolean);
   return `${label} ${column === "plugged" ? "plugged in" : "on battery"}: ${parts.length ? parts.join(", ") : "the firmware's settings"}.`;
+}
+
+/** The same installed recipe set used by Dashi for this machine. */
+export function defaultsFor(machine: Machine, power: PowerState | null): Recipes | null {
+  const set = power?.plan?.recipeSet;
+  return set && Object.hasOwn(machine.recipeSets, set) ? (machine.recipeSets[set] ?? machine.recipes) : machine.recipes;
 }
