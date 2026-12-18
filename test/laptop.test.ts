@@ -3,7 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GraphicsInfo } from "@dashi/applet";
+import { type Aura, hex, INITIAL_EFFECT, parseAura } from "../src/aura.ts";
 import { packHealth, validTime } from "../src/battery.ts";
+import { parseProfile } from "../src/profiles.ts";
 import { defaultsFor, edit, effective } from "../src/recipes.ts";
 import { cardStatus, graphicsOptions } from "../src/ui/graphics.tsx";
 import { limitsFor } from "../src/ui/power.tsx";
@@ -57,4 +59,38 @@ test("battery health matches comparable units and ignores external batteries", (
   }
   expect(["08:00", "23:59", "00:00"].every(validTime)).toBe(true);
   expect(["", "1:30", "22:60", "24:00", "8am"].some(validTime)).toBe(false);
+});
+
+test("keyboard effects validate all fields before touching a controller", async () => {
+  const { live, settings, calls } = await rig();
+  const first = live.capture("Daily");
+  const packet: Aura = { ...INITIAL_EFFECT, primary: [16, 2, 255], mode: "breathe" };
+  expect(hex(packet.primary)).toBe("#1002FF");
+  expect(parseProfile(first, live.target()).aura).toBeUndefined();
+  expect(() => parseProfile({ ...first, aura: packet }, live.target())).toThrow("unavailable");
+  for (const patch of [
+    { op: 212 },
+    { mode: "stars" },
+    { primary: [0, 1, 300] },
+    { secondary: [1, 2.2, 3] },
+    { speed: 0 },
+    { direction: "auto" },
+    { primary: "blue" },
+  ])
+    expect(parseAura({ ...packet, ...patch })).toBeNull();
+  Object.assign(settings.lighting, { aura: true });
+  await live.tick();
+  await expect(live.applyProfile({ ...first, aura: packet })).rejects.toThrow("Choose an effect");
+  expect(calls.filter((x) => x[4] === "SetAura")).toHaveLength(0);
+  await live.setAura(packet);
+  const next = live.capture("Lights");
+  expect(next.aura).toEqual(packet);
+  await live.applyProfile({ ...next, aura: INITIAL_EFFECT });
+  expect(live.capture("Check").aura).toEqual(INITIAL_EFFECT);
+  const prior = live.library.previous(live.target());
+  expect(prior?.aura).toEqual(packet);
+  if (!prior) throw new Error("missing undo");
+  await live.applyProfile(prior);
+  expect(live.capture("Check").aura).toEqual(packet);
+  expect(calls.filter((x) => x[4] === "SetAura")).toHaveLength(3);
 });

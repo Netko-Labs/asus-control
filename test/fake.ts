@@ -25,7 +25,10 @@ export const G14_DESCRIBE = {
   lighting: { keyboard: { levels: 3 }, slash: true, aura: false },
   hotkeys: { mode: "KEY_PROG3", lighting: "KEY_KBDILLUMTOGGLE", rog: "KEY_PROG1", micMute: "KEY_MICMUTE" },
   recipes: {
-    balanced: { plugged: { "platform-profile": "balanced", epp: "balance_performance", "ppt-spl": 55 }, battery: { "platform-profile": "balanced", "ppt-spl": 30 } },
+    balanced: {
+      plugged: { "platform-profile": "balanced", epp: "balance_performance", "ppt-spl": 55 },
+      battery: { "platform-profile": "balanced", "ppt-spl": 30 },
+    },
   },
 };
 
@@ -55,13 +58,26 @@ export function fakeBus(describe: unknown = G14_DESCRIBE) {
     showBatteryWarning: true,
   };
   const slashJson = () =>
-    JSON.stringify({ available: true, reason: "", device: "hidraw5", ...slash, modes: ["static", "bounce", "flow", "spectrum"], limits: { brightness: [0, 255], interval: [0, 5] } });
+    JSON.stringify({
+      available: true,
+      reason: "",
+      device: "hidraw5",
+      ...slash,
+      modes: ["static", "bounce", "flow", "spectrum"],
+      limits: { brightness: [0, 255], interval: [0, 5] },
+    });
   const run: BusctlRunner = async (args) => {
     calls.push([...args]);
     const ok = (data: unknown) => ({ code: 0, stdout: JSON.stringify(data), stderr: "" });
     switch (args[4]) {
       case "Slash":
         return ok({ type: "s", data: [slashJson()] });
+      case "SetAura": {
+        if (describe && typeof describe === "object" && "lighting" in describe && describe.lighting && typeof describe.lighting === "object") {
+          Object.assign(describe.lighting, { auraSettings: JSON.parse(args[6] ?? "null") });
+        }
+        return ok({ type: "s", data: [args[6]] });
+      }
       case "SetSlash": {
         // a{sv}: the count, then KEY TYPE VALUE for each; clamped as dashi-hardware does.
         const entries = args.slice(7);
@@ -76,7 +92,10 @@ export function fakeBus(describe: unknown = G14_DESCRIBE) {
       case "GetFanCurve":
         return ok({ type: "a(yy)", data: [CURVE] });
       case "CurveOptimizer":
-        return ok({ type: "s", data: [JSON.stringify({ available: true, reason: "", range: [-40, 0], perCore: true, cores: 12, allCore: 0, perCoreValues: [] })] });
+        return ok({
+          type: "s",
+          data: [JSON.stringify({ available: true, reason: "", range: [-40, 0], perCore: true, cores: 12, allCore: 0, perCoreValues: [] })],
+        });
       case "SetCurveOptimizer":
         return ok({ type: "s", data: ["token-1"] });
       case "Set":

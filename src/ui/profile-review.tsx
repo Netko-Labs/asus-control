@@ -2,6 +2,7 @@
 import { Button, PopUpButton, Segmented, SPACE } from "@dashi/ui";
 import { View } from "@mirinjs/metal";
 import { useState } from "react";
+import { hex } from "../aura.ts";
 import { modeLabel } from "../modes.ts";
 import { COLUMNS, type Profile, type Review, slot } from "../profiles.ts";
 import { type Column, MODES, RECIPE_KNOBS } from "../recipes.ts";
@@ -42,6 +43,7 @@ export function summary(profile: Profile): string[] {
   if (devices["kbd-backlight"] !== undefined) equipment.push(`Keyboard ${devices["kbd-backlight"]}`);
   if (plan?.keyboardIdlePlugged !== undefined) equipment.push(`Keyboard idle ${plan.keyboardIdlePlugged}s AC / ${plan.keyboardIdleBattery ?? 0}s battery`);
   if (devices["panel-overdrive"] !== undefined) equipment.push(`Overdrive ${words(devices["panel-overdrive"])}`);
+  if (profile.aura) equipment.push(`Keyboard effect ${words(profile.aura.mode)} ${hex(profile.aura.primary)}`);
   if (slash) equipment.push(`Lid ${slash.enabled ? words(slash.mode ?? "on") : "off"}`);
   const custom = limits(profile);
   if (!custom.length) custom.push("Model power limits and automatic fans");

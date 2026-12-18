@@ -8,6 +8,7 @@ import { type ProfilesUI, useProfiles } from "./use-profiles.ts";
 
 function Confirm({ ui }: { ui: ProfilesUI }) {
   const { item, records, ask, busy } = ui;
+  const { state } = useLive();
   if (!ask) return null;
   const text = {
     delete: "Delete the saved copy? The current settings will stay in place.",
@@ -22,6 +23,9 @@ function Confirm({ ui }: { ui: ProfilesUI }) {
     <>
       <CardNote>{text}</CardNote>
       {preview && <Preview profile={preview} />}
+      {preview?.aura && !state.machine?.lighting.auraSettings && (
+        <CardNote>The keyboard effect will be skipped because there is no saved effect to restore. To include it, apply a colour in Lighting first.</CardNote>
+      )}
       <View style={actions}>
         <Button testID="confirm-profile" label={label} onPress={ui.perform} disabled={busy} primary={ask !== "delete"} danger={ask === "delete"} />
         <Button testID="cancel-profile" label="Cancel" onPress={() => ui.confirm(null)} disabled={busy} />

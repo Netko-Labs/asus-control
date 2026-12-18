@@ -6,6 +6,7 @@
  * curves ask for the password once). Everything that arrives is parsed.
  */
 
+import { type Aura, checkedAura, parseAura } from "./aura.ts";
 import type { BusValue, SystemBus } from "./bus.ts";
 
 const NAME = "dev.dashi.Hardware1";
@@ -37,7 +38,7 @@ export interface Machine {
   product: string | null;
   knobs: Record<string, Knob>;
   fans: Fan[];
-  lighting: { keyboardLevels: number | null; slash: boolean; aura: boolean };
+  lighting: { keyboardLevels: number | null; slash: boolean; aura: boolean; auraSettings?: Aura | null };
   hotkeys: Record<string, string>;
   recipes: Recipes | null;
   recipeSets: Record<string, Recipes>;
@@ -136,7 +137,12 @@ export function parseDescribe(text: string): Machine | null {
     product: typeof value.product === "string" ? value.product : null,
     knobs,
     fans,
-    lighting: { keyboardLevels: typeof keyboard?.levels === "number" ? keyboard.levels : null, slash: lighting.slash === true, aura: lighting.aura === true },
+    lighting: {
+      keyboardLevels: typeof keyboard?.levels === "number" ? keyboard.levels : null,
+      slash: lighting.slash === true,
+      aura: lighting.aura === true,
+      ...(lighting.aura === true ? { auraSettings: parseAura(lighting.auraSettings) } : {}),
+    },
     hotkeys: isRecord(value.hotkeys)
       ? Object.fromEntries(Object.entries(value.hotkeys).filter((entry): entry is [string, string] => typeof entry[1] === "string"))
       : {},
@@ -220,6 +226,11 @@ export class Hardware {
     await this.bus.call(NAME, PATH, NAME, "ResetFanCurves");
   }
 
+  async setAura(effect: Aura): Promise<Aura> {
+    const [text] = await this.bus.call(NAME, PATH, NAME, "SetAura", "s", [JSON.stringify(checkedAura(effect))]);
+    if (typeof text !== "string") throw new Error("No reply from the keyboard controller.");
+    return checkedAura(JSON.parse(text));
+  }
   async curveOptimizer(): Promise<CurveOptimizer | null> {
     const [text] = await this.bus.call(NAME, PATH, NAME, "CurveOptimizer");
     return typeof text === "string" ? parseCurveOptimizer(text) : null;

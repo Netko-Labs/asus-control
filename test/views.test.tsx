@@ -320,3 +320,21 @@ test("advanced routes graphics safely, confirms MUX changes, and keeps charge sc
     root.unmount();
   }
 });
+
+test("opening Lighting and changing brightness does not program a keyboard effect", async () => {
+  const { root, press, calls } = await mount(() => <AsusWindow start="lighting" />, {
+    ...desk(),
+    lighting: { slash: true, keyboard: { levels: 3 }, aura: true, auraSettings: null },
+  });
+  try {
+    expect(root.nodeId("aura-effect")).toBeDefined();
+    expect(root.nodeId("aura-primary-2")).toBeDefined();
+    await press("kbd-level:3");
+    expect(calls.filter((x) => x[4] === "SetAura")).toHaveLength(0);
+    await press("aura-apply");
+    expect(calls.filter((x) => x[4] === "SetAura")).toHaveLength(1);
+    expect(root.lastTree()).toContain("last applied effect");
+  } finally {
+    root.unmount();
+  }
+});

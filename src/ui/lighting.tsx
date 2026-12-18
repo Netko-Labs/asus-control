@@ -10,6 +10,7 @@ import { View } from "@mirinjs/metal";
 import { useEffect, useState } from "react";
 import { levelName } from "../levels.ts";
 import { frameMs, modeName, SEGMENTS, SHOW_FLAGS, slashFrame } from "../slash.ts";
+import { AuraCard, KeyboardIdle } from "./aura.tsx";
 import { Card, CardRows } from "./cards.tsx";
 import { SliderValue, useLive } from "./controls.tsx";
 import { CARD, SLASH } from "./measures.ts";
@@ -80,10 +81,22 @@ function LidCards() {
             />
           </Row>
           <Row label="Brightness">
-            <SliderValue testID="slash-brightness" value={slash.brightness} min={0} max={255} onCommit={(value) => void live.withSlash((each) => each.setBrightness(value))} />
+            <SliderValue
+              testID="slash-brightness"
+              value={slash.brightness}
+              min={0}
+              max={255}
+              onCommit={(value) => void live.withSlash((each) => each.setBrightness(value))}
+            />
           </Row>
           <Row label="Speed" detail="Slower to the right.">
-            <SliderValue testID="slash-interval" value={slash.interval} min={0} max={5} onCommit={(value) => void live.withSlash((each) => each.setInterval(value))} />
+            <SliderValue
+              testID="slash-interval"
+              value={slash.interval}
+              min={0}
+              max={5}
+              onCommit={(value) => void live.withSlash((each) => each.setInterval(value))}
+            />
           </Row>
         </CardRows>
       </Card>
@@ -91,7 +104,11 @@ function LidCards() {
         <CardRows>
           {SHOW_FLAGS.map((flag) => (
             <Row key={flag.property} label={flag.label}>
-              <Switch testID={`slash:${flag.property}`} on={slash.show[flag.property]} onChange={(on) => void live.withSlash((each) => each.setShow(flag.property, on))} />
+              <Switch
+                testID={`slash:${flag.property}`}
+                on={slash.show[flag.property]}
+                onChange={(on) => void live.withSlash((each) => each.setShow(flag.property, on))}
+              />
             </Row>
           ))}
         </CardRows>
@@ -122,6 +139,8 @@ export function LightingPane() {
           <Note>This keyboard has no light Dashi can set.</Note>
         )}
       </Card>
+      {keyboard && <KeyboardIdle />}
+      <AuraCard />
       <LidCards />
     </>
   );

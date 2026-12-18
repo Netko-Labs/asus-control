@@ -1,5 +1,6 @@
 /** The menu, window and Control Center share one hardware reader and one queue of writes. */
 import type { LaptopAsk, PowerPlan, PowerState } from "@dashi/applet";
+import { type Aura, sameEffect } from "./aura.ts";
 import { type DashiPower, waitForPlan } from "./dashi.ts";
 import type { Hardware, KnobValue, Machine, Point, Recipes } from "./hardware.ts";
 
@@ -225,6 +226,7 @@ export class Live {
     await this.serial(async () => {
       const checked = parseProfile(profile, this.target());
       const before = this.capture("Before applying");
+      if (checked.aura && !before.aura) throw new Error("Choose an effect in Lighting first so it can be restored.");
       this.library.backup(before);
       this.set({ working: true, failure: null });
       try {
@@ -265,10 +267,19 @@ export class Live {
         this.set({ slash: await this.slash.read() });
       }
     }
+    if (profile.aura && !sameEffect(profile.aura, machine.lighting.auraSettings)) await this.hardware.setAura(profile.aura);
     await this.tuner.change(target, where, profile, name);
     this.publish();
   }
 
+  async setAura(value: Aura): Promise<void> {
+    await this.serial(async () => {
+      const machine = this.target().machine;
+      if (!machine.lighting.aura) throw new Error("Keyboard effects are unavailable.");
+      const auraSettings = await this.hardware.setAura(value);
+      this.set({ machine: { ...machine, lighting: { ...machine.lighting, auraSettings } } });
+    });
+  }
   async withSlash(change: (slash: Slash) => Promise<void>): Promise<void> {
     await this.serial(async () => {
       await change(this.slash);

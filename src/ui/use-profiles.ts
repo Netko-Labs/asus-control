@@ -118,6 +118,12 @@ function savedActions({ live, store, pick, records, item, name, ask, run }: Acti
       if ((ask === "restore" && records.previous) || (ask === "apply" && item)) {
         const next = ask === "restore" ? records.previous : item;
         if (!next) throw new Error("Choose a profile.");
+        if (next.aura && !live.target().machine.lighting.auraSettings) {
+          const { aura: _unknown, ...other } = next;
+          await live.applyProfile(other);
+          if (ask === "restore") pick("");
+          return `Applied “${next.name}” without the keyboard effect.`;
+        }
         await live.applyProfile(next);
         if (ask === "restore") pick("");
         return ask === "restore" ? "Restored previous settings." : `Applied “${next.name}”.`;

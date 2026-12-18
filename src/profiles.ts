@@ -4,6 +4,7 @@
  * An import is data for review. No hardware writes occur in this module.
  */
 import { type PowerChoice, type PowerPlan, type PowerState, parsePowerAsk } from "@dashi/applet";
+import { type Aura, checkedAura } from "./aura.ts";
 import { isValidCurve, TEMP_RANGE } from "./curve.ts";
 import type { KnobValue, Machine, Point, Recipe, Recipes } from "./hardware.ts";
 import { chosenMode, modeOptions } from "./modes.ts";
@@ -30,6 +31,7 @@ export interface Profile extends Tuning {
   plan?: PowerPlan;
   devices: Recipe;
   slash?: Recipe;
+  aura?: Aura;
 }
 export interface Target {
   machine: Machine;
@@ -162,7 +164,7 @@ function checkedPlan(fields: Record<string, unknown>, target: Target): { choice:
 }
 
 export function parseProfile(raw: unknown, target: Target): Profile {
-  const fields = object(raw, "profile", ["format", "version", "name", "model", "choice", "plan", "devices", "edits", "fans", "slash"]);
+  const fields = object(raw, "profile", ["format", "version", "name", "model", "choice", "plan", "devices", "edits", "fans", "slash", "aura"]);
   if (fields.format !== FORMAT || fields.version !== 1) throw new Error("This is not an ASUS Control profile version 1.");
   const { machine, slash } = target;
   const model = machine.model ?? machine.product;
@@ -171,6 +173,7 @@ export function parseProfile(raw: unknown, target: Target): Profile {
   const set = plan?.recipeSet === undefined ? target.power?.plan?.recipeSet : plan.recipeSet;
   const defaults = set ? (machine.recipeSets[set] ?? null) : machine.recipes;
   const devices = checkedKnobs(fields.devices, machine, DEVICE_KEYS);
+  if (fields.aura !== undefined && !machine.lighting.aura) throw new Error("Keyboard effects are unavailable on this machine.");
   if (plan?.chargeLimit !== undefined && devices["charge-limit"] !== undefined) throw new Error("Set the charge limit only once.");
   return {
     format: FORMAT,
@@ -182,6 +185,7 @@ export function parseProfile(raw: unknown, target: Target): Profile {
     devices,
     edits: checkedEdits(fields.edits, machine, defaults),
     fans: checkedFans(fields.fans, machine),
+    ...(fields.aura !== undefined ? { aura: checkedAura(fields.aura) } : {}),
     ...(fields.slash !== undefined ? { slash: checkedSlash(fields.slash, slash) } : {}),
   };
 }
@@ -202,7 +206,19 @@ export function snapshot(name: string, target: Target, tuning: Tuning): Profile 
   const choice = chosenMode(machine.knobs["platform-profile"], power);
   const lid = slash ? { enabled: slash.enabled, mode: slash.mode, interval: slash.interval, brightness: slash.brightness, ...slash.show } : undefined;
   return parseProfile(
-    { format: FORMAT, version: 1, name, model: machine.model ?? machine.product, choice, plan, devices, edits: tuning.edits, fans: tuning.fans, slash: lid },
+    {
+      format: FORMAT,
+      version: 1,
+      name,
+      model: machine.model ?? machine.product,
+      choice,
+      plan,
+      devices,
+      edits: tuning.edits,
+      fans: tuning.fans,
+      slash: lid,
+      aura: machine.lighting.auraSettings ?? undefined,
+    },
     target,
   );
 }
